@@ -24,7 +24,7 @@ async def test_idea_crud_validation_pagination_and_ownership(
     assert bad_resp.status_code == 422
     assert bad_resp.json()["success"] is False
 
-    # Create two ideas
+    # Create two ideas (idea1 as a draft first, idea2 submitted directly)
     r1 = await client.post(
         "/api/v1/ideas",
         headers=auth_headers_for(regular_user),
@@ -33,11 +33,13 @@ async def test_idea_crud_validation_pagination_and_ownership(
             "description": "Build a Slack/Teams bot for booking QA environments automatically.",
             "department": "QA & Release Engineering",
             "expected_impact": "Save 5 engineering hours per sprint and stop test collisions.",
+            "is_draft": True,
         },
     )
     assert r1.status_code == 201
     idea1 = r1.json()["data"]
     assert idea1["idea_code"].startswith("IDEA-")
+    assert idea1["status"] == "DRAFT"
 
     r2 = await client.post(
         "/api/v1/ideas",
@@ -59,7 +61,7 @@ async def test_idea_crud_validation_pagination_and_ownership(
     )
     assert unauth_edit.status_code == 403
 
-    # Owner can edit while SUBMITTED
+    # Owner can edit while DRAFT
     owner_edit = await client.put(
         f"/api/v1/ideas/{idea1['id']}",
         headers=auth_headers_for(regular_user),
@@ -68,10 +70,25 @@ async def test_idea_crud_validation_pagination_and_ownership(
     assert owner_edit.status_code == 200
     assert owner_edit.json()["data"]["title"] == "Automated QA Environment Booking Bot v2"
 
-    # Pagination
+    # Submit draft -> becomes SUBMITTED and read-only for owner
+    submit_resp = await client.post(
+        f"/api/v1/ideas/{idea1['id']}/submit",
+        headers=auth_headers_for(regular_user),
+    )
+    assert submit_resp.status_code == 200
+    assert submit_resp.json()["data"]["status"] == "SUBMITTED"
+
+    edit_after_submit = await client.put(
+        f"/api/v1/ideas/{idea1['id']}",
+        headers=auth_headers_for(regular_user),
+        json={"title": "Cannot edit after submit"},
+    )
+    assert edit_after_submit.status_code == 403
+
+    # Pagination (admin sees all submitted ideas across users)
     page1 = await client.get(
         "/api/v1/ideas?page=1&page_size=1",
-        headers=auth_headers_for(regular_user),
+        headers=auth_headers_for(admin_user),
     )
     assert page1.status_code == 200
     assert len(page1.json()["data"]) == 1
@@ -146,7 +163,7 @@ async def test_ai_evaluation_suggestions_comments_and_reviews(
         raise AssertionError(f"Unexpected schema {response_model}")
 
     monkeypatch.setattr(
-        "app.ai.client.OpenAIClientWrapper.generate_structured_json",
+        "app.ai.orchestrator.AIOrchestrator.generate_structured_json",
         fake_generate_structured_json,
     )
 

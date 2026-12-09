@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.dependencies import get_client_ip, get_db, require_permission
 from app.core.permissions import Permission
+from app.models.ai_workflow_run import AIWorkflowRun
 from app.models.user import User
 from app.schemas.common import APIResponse
 from app.schemas.idea import (
@@ -17,20 +18,55 @@ from app.schemas.idea import (
     IdeaResponse,
     IdeaUpdate,
 )
-from app.services.admin_service import is_auto_ai_on_submit_enabled
+from app.services.admin_service import get_runtime_ai_settings, is_auto_ai_on_submit_enabled
 from app.services.ai_pipeline_service import run_auto_ai_pipeline
 from app.services.idea_service import IdeaService
-from app.utils.enums import IdeaStatus
+from app.utils.enums import AIWorkflowStatus, IdeaStatus
 from app.utils.pagination import PaginationParams, build_pagination_meta, get_pagination_params
 
 router = APIRouter(prefix="/ideas", tags=["Ideas"])
+
+
+async def _schedule_auto_ai_if_enabled(
+    *,
+    db: AsyncSession,
+    background_tasks: BackgroundTasks,
+    idea_id: UUID,
+    actor_id: UUID,
+) -> bool:
+    auto_ai_enabled = await is_auto_ai_on_submit_enabled(db)
+    if not auto_ai_enabled:
+        return False
+
+    cfg = await get_runtime_ai_settings(db)
+    run = AIWorkflowRun(
+        idea_id=idea_id,
+        triggered_by=actor_id,
+        trigger_type="AUTO_ON_SUBMIT",
+        status=AIWorkflowStatus.PENDING,
+        orchestration_strategy=str(cfg.get("orchestration_strategy") or "fallback"),
+        steps_completed=[],
+        steps_failed={},
+        providers_used=[],
+    )
+    db.add(run)
+    await db.commit()
+    await db.refresh(run)
+    background_tasks.add_task(
+        run_auto_ai_pipeline,
+        idea_id,
+        actor_id,
+        trigger_type="AUTO_ON_SUBMIT",
+        workflow_run_id=run.id,
+    )
+    return True
 
 
 @router.post(
     "",
     response_model=APIResponse[IdeaResponse],
     status_code=status.HTTP_201_CREATED,
-    summary="Submit a new innovation idea",
+    summary="Submit a new innovation idea or save as draft",
 )
 async def create_idea(
     request: Request,
@@ -45,12 +81,50 @@ async def create_idea(
         submitter=current_user,
         ip_address=get_client_ip(request),
     )
-    auto_ai_enabled = await is_auto_ai_on_submit_enabled(db)
-    if auto_ai_enabled:
-        background_tasks.add_task(run_auto_ai_pipeline, idea.id, current_user.id)
+    auto_ai_enabled = False
+    if not payload.is_draft:
+        auto_ai_enabled = await _schedule_auto_ai_if_enabled(
+            db=db,
+            background_tasks=background_tasks,
+            idea_id=idea.id,
+            actor_id=current_user.id,
+        )
+        idea = await service.get_idea(idea_id=idea.id, actor=current_user)
 
     return APIResponse(
-        message="Idea created successfully",
+        message="Draft saved successfully" if payload.is_draft else "Idea created successfully",
+        data=IdeaResponse.model_validate(idea),
+        meta={"auto_ai_on_submit": auto_ai_enabled},
+    )
+
+
+@router.post(
+    "/{idea_id}/submit",
+    response_model=APIResponse[IdeaResponse],
+    summary="Submit a saved draft idea",
+)
+async def submit_draft_idea(
+    request: Request,
+    idea_id: UUID,
+    background_tasks: BackgroundTasks,
+    current_user: User = Depends(require_permission(Permission.IDEA_CREATE)),
+    db: AsyncSession = Depends(get_db),
+) -> APIResponse[IdeaResponse]:
+    service = IdeaService(db)
+    idea = await service.submit_draft(
+        idea_id=idea_id,
+        actor=current_user,
+        ip_address=get_client_ip(request),
+    )
+    auto_ai_enabled = await _schedule_auto_ai_if_enabled(
+        db=db,
+        background_tasks=background_tasks,
+        idea_id=idea.id,
+        actor_id=current_user.id,
+    )
+    idea = await service.get_idea(idea_id=idea.id, actor=current_user)
+    return APIResponse(
+        message="Idea submitted successfully",
         data=IdeaResponse.model_validate(idea),
         meta={"auto_ai_on_submit": auto_ai_enabled},
     )
@@ -67,9 +141,12 @@ async def list_ideas(
     department: str | None = Query(default=None, max_length=120),
     submitted_by: UUID | None = Query(default=None),
     search: str | None = Query(default=None, max_length=200),
-    sort_by: Literal["created_at", "score"] = Query(default="created_at"),
+    sort_by: Literal["created_at", "score", "title", "status", "submitted_at", "department"] = Query(
+        default="created_at"
+    ),
     sort_order: Literal["asc", "desc"] = Query(default="desc"),
     own_only: bool = Query(default=False),
+    drafts_only: bool = Query(default=False),
     current_user: User = Depends(require_permission(Permission.IDEA_VIEW_PUBLIC)),
     db: AsyncSession = Depends(get_db),
 ) -> APIResponse[list[IdeaListItem]]:
@@ -85,6 +162,7 @@ async def list_ideas(
         sort_by=sort_by,
         sort_order=sort_order,
         own_only=own_only,
+        drafts_only=drafts_only,
     )
     return APIResponse(
         message="Ideas retrieved successfully",

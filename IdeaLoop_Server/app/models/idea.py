@@ -22,6 +22,7 @@ from app.database.base import Base, GUID, TimestampMixin, UUIDPrimaryKeyMixin
 from app.utils.enums import IdeaStatus
 
 if TYPE_CHECKING:
+    from app.models.ai_workflow_run import AIWorkflowRun
     from app.models.idea_comment import IdeaComment
     from app.models.idea_embedding import IdeaEmbedding
     from app.models.idea_evaluation import IdeaEvaluation
@@ -67,12 +68,12 @@ class Idea(Base, UUIDPrimaryKeyMixin, TimestampMixin):
         server_default=IdeaStatus.SUBMITTED.value,
     )
     latest_overall_score: Mapped[float | None] = mapped_column(Float, nullable=True)
+    is_shared: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="false")
     is_deleted: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="false")
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    submitted_at: Mapped[datetime] = mapped_column(
+    submitted_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True),
-        nullable=False,
-        server_default=func.now(),
+        nullable=True,
     )
 
     # Relationships
@@ -115,3 +116,18 @@ class Idea(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     implementation_project: Mapped["ImplementationProject | None"] = relationship(
         "ImplementationProject", back_populates="idea", uselist=False
     )
+    ai_workflow_runs: Mapped[list["AIWorkflowRun"]] = relationship(
+        "AIWorkflowRun", back_populates="idea", cascade="all, delete-orphan"
+    )
+
+    @property
+    def latest_workflow_run(self):
+        runs = getattr(self, "ai_workflow_runs", None) or []
+        if not runs:
+            return None
+        return max(runs, key=lambda r: r.created_at)
+
+    @property
+    def ai_processing_status(self):
+        latest = self.latest_workflow_run
+        return latest.status if latest is not None else None

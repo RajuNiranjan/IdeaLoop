@@ -20,11 +20,32 @@ from app.schemas.duplicate import (
     IdeaMergeRequest,
     IdeaRelationshipCreate,
     IdeaRelationshipResponse,
+    PreSubmitDuplicateCheckRequest,
+    PreSubmitDuplicateCheckResponse,
 )
 from app.services.duplicate_service import DuplicateService
 
 router = APIRouter(prefix="/ideas", tags=["Duplicates & Relationships"])
 _duplicate_scan_rate_limiter = SlidingWindowRateLimiter(max_requests=15, window_seconds=60)
+
+
+@router.post(
+    "/check-duplicates",
+    response_model=APIResponse[PreSubmitDuplicateCheckResponse],
+    summary="Check for similar or overlapping ideas before submission",
+    dependencies=[Depends(rate_limit(_duplicate_scan_rate_limiter, "pre_submit_duplicate_scan"))],
+)
+async def check_pre_submit_duplicates(
+    payload: PreSubmitDuplicateCheckRequest,
+    current_user: User = Depends(require_permission(Permission.DUPLICATE_VIEW)),
+    db: AsyncSession = Depends(get_db),
+) -> APIResponse[PreSubmitDuplicateCheckResponse]:
+    service = DuplicateService(db)
+    result = await service.check_pre_submit_duplicates(payload=payload, actor=current_user)
+    return APIResponse(
+        message="Pre-submission duplicate check completed",
+        data=result,
+    )
 
 
 @router.get(

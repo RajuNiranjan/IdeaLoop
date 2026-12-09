@@ -24,6 +24,8 @@ from app.schemas.duplicate import (
     IdeaMergeRequest,
     IdeaRelationshipCreate,
     IdeaRelationshipResponse,
+    PreSubmitDuplicateCheckRequest,
+    PreSubmitDuplicateCheckResponse,
     SimilarIdeaMatch,
 )
 from app.services.audit_service import AuditService
@@ -59,6 +61,81 @@ class DuplicateService:
         if score >= settings.SIMILARITY_MEDIUM_THRESHOLD:
             return "OVERLAPPING"
         return "UNRELATED"
+
+    async def check_pre_submit_duplicates(
+        self,
+        *,
+        payload: PreSubmitDuplicateCheckRequest,
+        actor: User,
+    ) -> PreSubmitDuplicateCheckResponse:
+        """Check for similar or overlapping ideas before an idea is saved/submitted."""
+        text = (
+            f"Title: {payload.title}\n"
+            f"Department: {payload.department or ''}\n"
+            f"Description: {payload.description}\n"
+            f"Expected Impact: {payload.expected_impact or ''}"
+        )
+        try:
+            ai_client = self._custom_ai_client or await OpenAIClientWrapper.for_session(self.session)
+            query_embedding, _model = await ai_client.create_embedding(text)
+        except ExternalServiceUnavailableError:
+            return PreSubmitDuplicateCheckResponse(matches=[], has_potential_duplicates=False)
+
+        is_admin = actor.role in {Role.ADMIN, Role.SUPERADMIN}
+        similar_rows = await self.idea_repo.find_similar_ideas(
+            source_idea_id=None,
+            query_embedding=query_embedding,
+            limit=5,
+            min_similarity=settings.SIMILARITY_MEDIUM_THRESHOLD,
+            viewer_user_id=actor.id,
+            viewer_is_admin=is_admin,
+        )
+
+        matches: list[SimilarIdeaMatch] = []
+        for candidate, score in similar_rows:
+            classification = self.classify_similarity(score)
+            if classification == "UNRELATED":
+                continue
+
+            explanation: str | None = None
+            try:
+                ai_expl = await DuplicateEngine(ai_client).explain_overlap(
+                    source_title=payload.title,
+                    source_department=payload.department or "General",
+                    source_description=payload.description,
+                    source_impact=payload.expected_impact or "",
+                    candidate_title=candidate.title,
+                    candidate_department=candidate.department,
+                    candidate_description=candidate.description,
+                    candidate_impact=candidate.expected_impact,
+                    similarity_score=score,
+                )
+                explanation = ai_expl.overlap_summary
+            except (ExternalServiceUnavailableError, BadRequestError):
+                explanation = (
+                    f"Semantic similarity {score * 100:.1f}% detected with "
+                    f"{candidate.idea_code}: {candidate.title}."
+                )
+
+            matches.append(
+                SimilarIdeaMatch(
+                    idea_id=candidate.id,
+                    idea_code=candidate.idea_code,
+                    title=candidate.title,
+                    department=candidate.department,
+                    status=candidate.status,
+                    similarity_score=round(score, 4),
+                    classification=classification,
+                    overlap_explanation=explanation,
+                )
+            )
+
+        return PreSubmitDuplicateCheckResponse(
+            matches=matches,
+            has_potential_duplicates=any(
+                m.classification == "POTENTIAL_DUPLICATE" for m in matches
+            ),
+        )
 
     async def detect_duplicates(
         self,

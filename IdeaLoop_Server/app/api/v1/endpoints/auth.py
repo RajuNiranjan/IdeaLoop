@@ -24,6 +24,7 @@ from app.schemas.auth import (
     TokenResponse,
 )
 from app.schemas.common import APIResponse
+from app.services.admin_service import get_runtime_sso_settings
 from app.services.auth_service import AuthService
 from app.services.token_service import TokenService
 from app.utils.enums import OAuthProvider
@@ -134,6 +135,21 @@ async def _handle_provider_callback(
             session_id=token_pair.session_id,
             user=AuthUserResponse.model_validate(token_pair.user),
         ),
+    )
+
+
+@router.get(
+    "/providers",
+    response_model=APIResponse[dict],
+    summary="List currently enabled SSO providers (public)",
+)
+async def list_sso_providers(
+    db: AsyncSession = Depends(get_db),
+) -> APIResponse[dict]:
+    sso_cfg = await get_runtime_sso_settings(db)
+    return APIResponse(
+        message="SSO providers retrieved successfully",
+        data=sso_cfg,
     )
 
 

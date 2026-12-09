@@ -1,5 +1,7 @@
 """Export all SQLAlchemy models so Alembic autogenerate and relationships resolve cleanly."""
 
+from app.models.ai_execution_log import AIExecutionLog
+from app.models.ai_workflow_run import AIWorkflowRun
 from app.models.app_config import AppConfiguration
 from app.models.audit_log import AuditLog
 from app.models.idea import Idea, idea_code_seq
@@ -20,6 +22,8 @@ from app.models.refresh_token import RefreshToken
 from app.models.user import User
 
 __all__ = [
+    "AIExecutionLog",
+    "AIWorkflowRun",
     "AppConfiguration",
     "AuditLog",
     "Idea",

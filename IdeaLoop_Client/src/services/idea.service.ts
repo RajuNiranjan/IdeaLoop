@@ -36,6 +36,11 @@ export const ideaService = {
     return res.data;
   },
 
+  async submitDraft(ideaId: string): Promise<Idea> {
+    const res = await api.post<Idea>(ENDPOINTS.IDEAS.SUBMIT(ideaId));
+    return res.data;
+  },
+
   async updateIdea(ideaId: string, payload: IdeaUpdateRequest): Promise<Idea> {
     const res = await api.put<Idea, IdeaUpdateRequest>(ENDPOINTS.IDEAS.BY_ID(ideaId), payload);
     return res.data;

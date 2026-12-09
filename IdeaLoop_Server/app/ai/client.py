@@ -32,21 +32,20 @@ class OpenAIClientWrapper:
         self._client: AsyncOpenAI | None = None
 
     @classmethod
-    async def for_session(cls, session) -> "OpenAIClientWrapper":
-        """Build an AI client honoring SUPERADMIN runtime ai_settings."""
-        from app.services.admin_service import get_runtime_ai_settings
+    async def for_session(
+        cls,
+        session,
+        *,
+        idea_id=None,
+        workflow_run_id=None,
+    ):
+        """Build a centralized multi-provider AIOrchestrator honoring SUPERADMIN runtime settings."""
+        from app.ai.orchestrator import AIOrchestrator
 
-        cfg = await get_runtime_ai_settings(session)
-        if not cfg.get("ai_enabled", True):
-            raise ExternalServiceUnavailableError(
-                "AI features are currently disabled by an administrator."
-            )
-        return cls(
-            base_url=str(cfg.get("base_url") or ""),
-            default_model=str(cfg.get("evaluation_model") or settings.OPENAI_MODEL),
-            default_embedding_model=str(
-                cfg.get("embedding_model") or settings.OPENAI_EMBEDDING_MODEL
-            ),
+        return await AIOrchestrator.for_session(
+            session,
+            idea_id=idea_id,
+            workflow_run_id=workflow_run_id,
         )
 
     def _get_client(self) -> AsyncOpenAI:

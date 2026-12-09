@@ -55,3 +55,15 @@ export interface MergeIdeaRequest {
   target_idea_id: string;
   reason: string;
 }
+
+export interface PreSubmitDuplicateCheckRequest {
+  title: string;
+  description: string;
+  department?: string;
+  expected_impact?: string;
+}
+
+export interface PreSubmitDuplicateCheckResponse {
+  matches: SimilarIdeaMatch[];
+  has_potential_duplicates: boolean;
+}

@@ -49,6 +49,7 @@ class IdeaRepository(BaseRepository[Idea]):
             .options(
                 selectinload(Idea.submitter),
                 selectinload(Idea.assigned_reviewer),
+                selectinload(Idea.ai_workflow_runs),
             )
             .where(Idea.id == idea_id)
         )
@@ -77,11 +78,31 @@ class IdeaRepository(BaseRepository[Idea]):
         sort_by: str = "created_at",
         sort_order: str = "desc",
         restrict_to_user_id: UUID | None = None,
+        drafts_only: bool = False,
+        viewer_user_id: UUID | None = None,
+        viewer_is_admin: bool = False,
     ) -> tuple[list[Idea], int]:
-        stmt = select(Idea).options(selectinload(Idea.submitter))
+        stmt = select(Idea).options(
+            selectinload(Idea.submitter),
+            selectinload(Idea.ai_workflow_runs),
+        )
         count_stmt = select(func.count()).select_from(Idea)
 
         filters = [Idea.is_deleted.is_(False)]
+        if drafts_only:
+            filters.append(Idea.status == IdeaStatus.DRAFT)
+            if viewer_user_id is not None:
+                filters.append(Idea.submitted_by == viewer_user_id)
+        else:
+            filters.append(Idea.status != IdeaStatus.DRAFT)
+            if not viewer_is_admin and viewer_user_id is not None:
+                filters.append(
+                    or_(
+                        Idea.submitted_by == viewer_user_id,
+                        Idea.is_shared.is_(True),
+                    )
+                )
+
         if restrict_to_user_id is not None:
             filters.append(Idea.submitted_by == restrict_to_user_id)
         if status is not None:
@@ -114,6 +135,30 @@ class IdeaRepository(BaseRepository[Idea]):
 
         if sort_by == "score":
             order_col = Idea.latest_overall_score
+            if sort_order == "asc":
+                stmt = stmt.order_by(order_col.asc().nulls_last(), Idea.created_at.desc())
+            else:
+                stmt = stmt.order_by(order_col.desc().nulls_last(), Idea.created_at.desc())
+        elif sort_by == "title":
+            order_col = func.lower(Idea.title)
+            stmt = stmt.order_by(
+                order_col.asc() if sort_order == "asc" else order_col.desc(),
+                Idea.created_at.desc(),
+            )
+        elif sort_by == "department":
+            order_col = func.lower(Idea.department)
+            stmt = stmt.order_by(
+                order_col.asc() if sort_order == "asc" else order_col.desc(),
+                Idea.created_at.desc(),
+            )
+        elif sort_by == "status":
+            order_col = Idea.status
+            stmt = stmt.order_by(
+                order_col.asc() if sort_order == "asc" else order_col.desc(),
+                Idea.created_at.desc(),
+            )
+        elif sort_by == "submitted_at":
+            order_col = Idea.submitted_at
             if sort_order == "asc":
                 stmt = stmt.order_by(order_col.asc().nulls_last(), Idea.created_at.desc())
             else:
@@ -162,12 +207,28 @@ class IdeaRepository(BaseRepository[Idea]):
     async def find_similar_ideas(
         self,
         *,
-        source_idea_id: UUID,
+        source_idea_id: UUID | None = None,
         query_embedding: list[float],
         limit: int = 5,
         min_similarity: float = 0.5,
+        viewer_user_id: UUID | None = None,
+        viewer_is_admin: bool = True,
     ) -> list[tuple[Idea, float]]:
         """Query pgvector using cosine distance and return (Idea, similarity_score)."""
+        base_filters = [
+            Idea.is_deleted.is_(False),
+            Idea.status != IdeaStatus.DRAFT,
+        ]
+        if source_idea_id is not None:
+            base_filters.append(Idea.id != source_idea_id)
+        if not viewer_is_admin and viewer_user_id is not None:
+            base_filters.append(
+                or_(
+                    Idea.submitted_by == viewer_user_id,
+                    Idea.is_shared.is_(True),
+                )
+            )
+
         bind = self.session.get_bind()
         if bind is not None and bind.dialect.name == "postgresql":
             distance_expr = IdeaEmbedding.embedding.cosine_distance(query_embedding)
@@ -177,8 +238,7 @@ class IdeaRepository(BaseRepository[Idea]):
                 select(Idea, similarity_expr)
                 .join(IdeaEmbedding, IdeaEmbedding.idea_id == Idea.id)
                 .where(
-                    Idea.id != source_idea_id,
-                    Idea.is_deleted.is_(False),
+                    *base_filters,
                     (1.0 - distance_expr) >= min_similarity,
                 )
                 .order_by(distance_expr.asc())
@@ -193,7 +253,7 @@ class IdeaRepository(BaseRepository[Idea]):
         stmt = (
             select(Idea, IdeaEmbedding.embedding)
             .join(IdeaEmbedding, IdeaEmbedding.idea_id == Idea.id)
-            .where(Idea.id != source_idea_id, Idea.is_deleted.is_(False))
+            .where(*base_filters)
         )
         rows = (await self.session.execute(stmt)).all()
         q_norm = math.sqrt(sum(x * x for x in query_embedding)) or 1.0

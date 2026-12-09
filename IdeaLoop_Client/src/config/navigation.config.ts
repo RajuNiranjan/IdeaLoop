@@ -6,6 +6,7 @@ export interface NavItemConfig {
   iconName:
     | "LayoutDashboard"
     | "Lightbulb"
+    | "FileEdit"
     | "PlusCircle"
     | "Sparkles"
     | "ClipboardCheck"
@@ -25,7 +26,13 @@ export const NAVIGATION_ITEMS: NavItemConfig[] = [
     requiredPermission: PERMISSIONS.DASHBOARD_VIEW,
   },
   {
-    label: "Ideas",
+    label: "Drafts",
+    href: "/ideas/drafts",
+    iconName: "FileEdit",
+    requiredPermission: PERMISSIONS.IDEAS_CREATE,
+  },
+  {
+    label: "Submitted Ideas",
     href: "/ideas",
     iconName: "Lightbulb",
     requiredPermission: PERMISSIONS.IDEAS_VIEW,
@@ -67,7 +74,7 @@ export const NAVIGATION_ITEMS: NavItemConfig[] = [
     requiredPermission: PERMISSIONS.USERS_LIST,
   },
   {
-    label: "Administration",
+    label: "Super Admin",
     href: "/admin",
     iconName: "ShieldCheck",
     requiredPermission: PERMISSIONS.ADMIN_CONFIGURE,

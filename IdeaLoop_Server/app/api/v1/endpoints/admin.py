@@ -10,9 +10,15 @@ from app.core.permissions import Permission
 from app.models.user import User
 from app.schemas.admin import (
     AIConfigUpdate,
+    AIExecutionLogsOverviewResponse,
+    AIProvidersOverviewResponse,
+    AIProvidersUpdateRequest,
+    AIWorkflowRunResponse,
     AppConfigResponse,
     AppConfigUpdate,
     AuditLogResponse,
+    SSOConfigResponse,
+    SSOConfigUpdateRequest,
 )
 from app.schemas.common import APIResponse
 from app.services.admin_service import AdminConfigService
@@ -115,4 +121,132 @@ async def update_ai_config(
     return APIResponse(
         message="AI configuration updated successfully",
         data=AppConfigResponse.model_validate(config),
+    )
+
+
+@router.get(
+    "/ai-providers",
+    response_model=APIResponse[AIProvidersOverviewResponse],
+    summary="Get multi-AI provider configuration and availability (SUPERADMIN only)",
+)
+async def get_ai_providers(
+    actor: User = Depends(require_role(Role.SUPERADMIN)),
+    db: AsyncSession = Depends(get_db),
+) -> APIResponse[AIProvidersOverviewResponse]:
+    service = AdminConfigService(db)
+    data = await service.get_ai_providers_overview(actor)
+    return APIResponse(
+        message="AI providers retrieved successfully",
+        data=data,
+    )
+
+
+@router.put(
+    "/ai-providers",
+    response_model=APIResponse[AIProvidersOverviewResponse],
+    summary="Update multi-AI provider toggles, orchestration strategy, and auto-AI (SUPERADMIN only)",
+)
+async def update_ai_providers(
+    request: Request,
+    payload: AIProvidersUpdateRequest,
+    actor: User = Depends(require_role(Role.SUPERADMIN)),
+    db: AsyncSession = Depends(get_db),
+) -> APIResponse[AIProvidersOverviewResponse]:
+    service = AdminConfigService(db)
+    data = await service.update_ai_providers(
+        payload=payload,
+        actor=actor,
+        ip_address=get_client_ip(request),
+    )
+    return APIResponse(
+        message="AI provider configuration updated successfully",
+        data=data,
+    )
+
+
+@router.get(
+    "/sso-config",
+    response_model=APIResponse[SSOConfigResponse],
+    summary="Get Google & Microsoft SSO configuration (SUPERADMIN only)",
+)
+async def get_sso_config(
+    actor: User = Depends(require_role(Role.SUPERADMIN)),
+    db: AsyncSession = Depends(get_db),
+) -> APIResponse[SSOConfigResponse]:
+    service = AdminConfigService(db)
+    data = await service.get_sso_config(actor)
+    return APIResponse(
+        message="SSO configuration retrieved successfully",
+        data=data,
+    )
+
+
+@router.put(
+    "/sso-config",
+    response_model=APIResponse[SSOConfigResponse],
+    summary="Update Google & Microsoft SSO toggles (SUPERADMIN only)",
+)
+async def update_sso_config(
+    request: Request,
+    payload: SSOConfigUpdateRequest,
+    actor: User = Depends(require_role(Role.SUPERADMIN)),
+    db: AsyncSession = Depends(get_db),
+) -> APIResponse[SSOConfigResponse]:
+    service = AdminConfigService(db)
+    data = await service.update_sso_config(
+        payload=payload,
+        actor=actor,
+        ip_address=get_client_ip(request),
+    )
+    return APIResponse(
+        message="SSO configuration updated successfully",
+        data=data,
+    )
+
+
+@router.get(
+    "/ai-workflows",
+    response_model=APIResponse[list[AIWorkflowRunResponse]],
+    summary="List background AI workflow execution history (SUPERADMIN only)",
+)
+async def list_ai_workflows(
+    pagination: PaginationParams = Depends(get_pagination_params),
+    actor: User = Depends(require_role(Role.SUPERADMIN)),
+    db: AsyncSession = Depends(get_db),
+) -> APIResponse[list[AIWorkflowRunResponse]]:
+    service = AdminConfigService(db)
+    runs, total = await service.list_ai_workflow_runs(
+        actor=actor,
+        offset=pagination.offset,
+        limit=pagination.page_size,
+    )
+    return APIResponse(
+        message="AI workflow runs retrieved successfully",
+        data=[AIWorkflowRunResponse.model_validate(r) for r in runs],
+        meta=build_pagination_meta(total, pagination.page, pagination.page_size),
+    )
+
+
+@router.get(
+    "/ai-logs",
+    response_model=APIResponse[AIExecutionLogsOverviewResponse],
+    summary="List provider-wise AI execution logs and usage statistics (SUPERADMIN only)",
+)
+async def list_ai_logs(
+    pagination: PaginationParams = Depends(get_pagination_params),
+    provider: str | None = Query(default=None, max_length=50),
+    actor: User = Depends(require_role(Role.SUPERADMIN)),
+    db: AsyncSession = Depends(get_db),
+) -> APIResponse[AIExecutionLogsOverviewResponse]:
+    service = AdminConfigService(db)
+    overview, total = await service.list_ai_execution_logs(
+        actor=actor,
+        offset=pagination.offset,
+        limit=pagination.page_size,
+        provider=provider,
+    )
+    return APIResponse(
+        message="AI execution logs retrieved successfully",
+        data=overview,
+        meta=build_pagination_meta(total, pagination.page, pagination.page_size),
     )

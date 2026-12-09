@@ -1,8 +1,13 @@
 "use client";
 
+import { useState } from "react";
+import Link from "next/link";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { AlertTriangle, CheckCircle2, Search } from "lucide-react";
+import { toast } from "sonner";
 
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -11,12 +16,16 @@ import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { DEPARTMENTS } from "@/lib/constants";
 import { ideaFormSchema, type IdeaFormValues } from "@/lib/validators/idea.schema";
+import { getErrorMessage } from "@/services/api/error-handler";
+import { duplicateService } from "@/services/duplicate.service";
+import type { SimilarIdeaMatch } from "@/types/duplicate";
 
 interface IdeaFormProps {
   mode: "create" | "edit";
   defaultValues?: Partial<IdeaFormValues>;
   isSubmitting: boolean;
   onSubmit: (values: IdeaFormValues) => Promise<void> | void;
+  onSaveDraft?: (values: IdeaFormValues) => Promise<void> | void;
   onCancel?: () => void;
 }
 
@@ -25,11 +34,13 @@ export function IdeaForm({
   defaultValues,
   isSubmitting,
   onSubmit,
+  onSaveDraft,
   onCancel,
 }: IdeaFormProps) {
   const {
     register,
     handleSubmit,
+    getValues,
     formState: { errors },
   } = useForm<IdeaFormValues>({
     resolver: zodResolver(ideaFormSchema),
@@ -40,6 +51,36 @@ export function IdeaForm({
       expected_impact: defaultValues?.expected_impact ?? "",
     },
   });
+
+  const [checkingDuplicates, setCheckingDuplicates] = useState(false);
+  const [duplicateMatches, setDuplicateMatches] = useState<SimilarIdeaMatch[] | null>(null);
+
+  const handleCheckDuplicates = async () => {
+    const values = getValues();
+    if (values.title.trim().length < 5 || values.description.trim().length < 20) {
+      toast.error("Enter at least a title (5+ chars) and description (20+ chars) to check for duplicates.");
+      return;
+    }
+    setCheckingDuplicates(true);
+    try {
+      const res = await duplicateService.checkPreSubmitDuplicates({
+        title: values.title.trim(),
+        department: values.department,
+        description: values.description.trim(),
+        expected_impact: values.expected_impact.trim() || undefined,
+      });
+      setDuplicateMatches(res.matches);
+      if (res.matches.length === 0) {
+        toast.success("No similar or duplicate ideas found.");
+      } else {
+        toast.warning(`Found ${res.matches.length} similar or overlapping idea(s).`);
+      }
+    } catch (err) {
+      toast.error(getErrorMessage(err));
+    } finally {
+      setCheckingDuplicates(false);
+    }
+  };
 
   return (
     <Card>
@@ -123,10 +164,79 @@ export function IdeaForm({
             ) : null}
           </div>
 
-          <div className="flex items-center justify-end gap-3 pt-2">
+          {mode === "create" && duplicateMatches !== null ? (
+            duplicateMatches.length === 0 ? (
+              <div className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs text-emerald-800">
+                <CheckCircle2 className="h-4 w-4 shrink-0" />
+                <span>No similar or overlapping ideas detected. You are good to proceed!</span>
+              </div>
+            ) : (
+              <div
+                role="alert"
+                className="space-y-2.5 rounded-lg border border-amber-300 bg-amber-50 p-3.5 text-amber-900"
+              >
+                <div className="flex items-center gap-2 text-xs font-semibold">
+                  <AlertTriangle className="h-4 w-4 shrink-0 text-amber-700" />
+                  <span>
+                    Found {duplicateMatches.length} similar or overlapping idea(s)
+                  </span>
+                </div>
+                <div className="space-y-2">
+                  {duplicateMatches.map((m) => (
+                    <div
+                      key={m.idea_id}
+                      className="rounded-md border border-amber-200 bg-white/80 p-2.5 text-xs space-y-1"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <Link
+                          href={`/ideas/${m.idea_id}`}
+                          className="font-semibold text-primary hover:underline"
+                        >
+                          {m.idea_code}: {m.title}
+                        </Link>
+                        <div className="flex items-center gap-1.5">
+                          <Badge variant={m.classification === "POTENTIAL_DUPLICATE" ? "warning" : "info"}>
+                            {(m.similarity_score * 100).toFixed(0)}% match
+                          </Badge>
+                        </div>
+                      </div>
+                      {m.overlap_explanation ? (
+                        <p className="text-muted-foreground">{m.overlap_explanation}</p>
+                      ) : null}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )
+          ) : null}
+
+          <div className="flex flex-wrap items-center justify-end gap-3 pt-2">
+            {mode === "create" ? (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={handleCheckDuplicates}
+                isLoading={checkingDuplicates}
+                disabled={isSubmitting || checkingDuplicates}
+                className="mr-auto"
+              >
+                <Search className="h-4 w-4" />
+                Check for Similar Ideas
+              </Button>
+            ) : null}
             {onCancel ? (
               <Button type="button" variant="outline" onClick={onCancel} disabled={isSubmitting}>
                 Cancel
+              </Button>
+            ) : null}
+            {mode === "create" && onSaveDraft ? (
+              <Button
+                type="button"
+                variant="secondary"
+                disabled={isSubmitting}
+                onClick={handleSubmit(onSaveDraft)}
+              >
+                Save as Draft
               </Button>
             ) : null}
             <Button type="submit" isLoading={isSubmitting} disabled={isSubmitting}>

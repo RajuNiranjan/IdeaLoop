@@ -16,7 +16,7 @@ from app.services.notification_service import NotificationService
 from app.utils.datetime import utc_now
 from app.utils.enums import AuditAction, IdeaStatus, NotificationType, Role
 
-USER_EDITABLE_STATUSES = frozenset({IdeaStatus.SUBMITTED, IdeaStatus.NEEDS_REVISION})
+USER_EDITABLE_STATUSES = frozenset({IdeaStatus.DRAFT})
 ADMIN_LOCKED_STATUSES = frozenset({IdeaStatus.COMPLETED})
 
 
@@ -30,12 +30,15 @@ class IdeaService:
 
     @staticmethod
     def _can_view_idea(idea: Idea, user: User) -> bool:
+        # Drafts are strictly private to their respective owners
+        if idea.status == IdeaStatus.DRAFT:
+            return idea.submitted_by == user.id
         if user.role in {Role.ADMIN, Role.SUPERADMIN}:
             return True
         if idea.submitted_by == user.id:
             return True
-        # Regular employees can view non-rejected ideas across the platform for collaboration
-        return idea.status != IdeaStatus.REJECTED
+        # Submitted ideas are visible only to owners unless explicitly shared
+        return bool(idea.is_shared)
 
     async def create_idea(
         self,
@@ -45,6 +48,8 @@ class IdeaService:
         ip_address: str | None = None,
     ) -> Idea:
         idea_code = await self.idea_repo.generate_next_idea_code()
+        initial_status = IdeaStatus.DRAFT if payload.is_draft else IdeaStatus.SUBMITTED
+        submitted_at = None if payload.is_draft else utc_now()
         idea = Idea(
             idea_code=idea_code,
             title=payload.title,
@@ -52,8 +57,8 @@ class IdeaService:
             department=payload.department,
             expected_impact=payload.expected_impact,
             submitted_by=submitter.id,
-            status=IdeaStatus.SUBMITTED,
-            submitted_at=utc_now(),
+            status=initial_status,
+            submitted_at=submitted_at,
         )
         await self.idea_repo.add(idea)
 
@@ -61,14 +66,14 @@ class IdeaService:
             IdeaStatusHistory(
                 idea_id=idea.id,
                 previous_status=None,
-                new_status=IdeaStatus.SUBMITTED,
+                new_status=initial_status,
                 changed_by=submitter.id,
-                reason="Initial idea submission",
+                reason="Saved as draft" if payload.is_draft else "Initial idea submission",
             )
         )
 
         await self.audit_service.log(
-            action=AuditAction.IDEA_CREATED,
+            action=AuditAction.IDEA_CREATED if payload.is_draft else AuditAction.IDEA_SUBMITTED,
             entity_type="idea",
             entity_id=idea.id,
             actor_id=submitter.id,
@@ -77,19 +82,68 @@ class IdeaService:
                 "title": idea.title,
                 "department": idea.department,
                 "status": idea.status.value,
+                "is_draft": payload.is_draft,
             },
             ip_address=ip_address,
         )
 
+        if not payload.is_draft:
+            await self.notification_service.notify_admins(
+                title=f"New idea submitted: {idea.idea_code}",
+                message=f"{submitter.full_name} submitted '{idea.title}' ({idea.department}).",
+                notification_type=NotificationType.IDEA_SUBMITTED,
+                reference_type="idea",
+                reference_id=idea.id,
+                exclude_user_id=submitter.id,
+            )
+
+        await self.session.commit()
+        return await self.idea_repo.get_by_id_detailed(idea.id) or idea
+
+    async def submit_draft(
+        self,
+        *,
+        idea_id: UUID,
+        actor: User,
+        ip_address: str | None = None,
+    ) -> Idea:
+        idea = await self.idea_repo.get_by_id_detailed(idea_id)
+        if idea is None:
+            raise NotFoundError("Idea not found")
+        if idea.submitted_by != actor.id:
+            raise AuthorizationError("Only the draft owner can submit this draft")
+        if idea.status != IdeaStatus.DRAFT:
+            raise BadRequestError("Only draft ideas can be submitted")
+
+        idea.status = IdeaStatus.SUBMITTED
+        idea.submitted_at = utc_now()
+
+        self.session.add(
+            IdeaStatusHistory(
+                idea_id=idea.id,
+                previous_status=IdeaStatus.DRAFT,
+                new_status=IdeaStatus.SUBMITTED,
+                changed_by=actor.id,
+                reason="Draft submitted by author",
+            )
+        )
+        await self.audit_service.log(
+            action=AuditAction.IDEA_SUBMITTED,
+            entity_type="idea",
+            entity_id=idea.id,
+            actor_id=actor.id,
+            before_state={"status": IdeaStatus.DRAFT.value},
+            after_state={"status": IdeaStatus.SUBMITTED.value},
+            ip_address=ip_address,
+        )
         await self.notification_service.notify_admins(
             title=f"New idea submitted: {idea.idea_code}",
-            message=f"{submitter.full_name} submitted '{idea.title}' ({idea.department}).",
+            message=f"{actor.full_name} submitted '{idea.title}' ({idea.department}).",
             notification_type=NotificationType.IDEA_SUBMITTED,
             reference_type="idea",
             reference_id=idea.id,
-            exclude_user_id=submitter.id,
+            exclude_user_id=actor.id,
         )
-
         await self.session.commit()
         return await self.idea_repo.get_by_id_detailed(idea.id) or idea
 
@@ -114,9 +168,11 @@ class IdeaService:
         sort_by: str = "created_at",
         sort_order: str = "desc",
         own_only: bool = False,
+        drafts_only: bool = False,
     ) -> tuple[list[Idea], int]:
         restrict_user_id = actor.id if own_only else None
-        ideas, total = await self.idea_repo.list_ideas(
+        is_admin = actor.role in {Role.ADMIN, Role.SUPERADMIN}
+        return await self.idea_repo.list_ideas(
             offset=offset,
             limit=limit,
             status=status,
@@ -126,11 +182,10 @@ class IdeaService:
             sort_by=sort_by,
             sort_order=sort_order,
             restrict_to_user_id=restrict_user_id,
+            drafts_only=drafts_only,
+            viewer_user_id=actor.id,
+            viewer_is_admin=is_admin,
         )
-        if actor.role not in {Role.ADMIN, Role.SUPERADMIN}:
-            visible = [i for i in ideas if self._can_view_idea(i, actor)]
-            return visible, total if len(visible) == len(ideas) else len(visible)
-        return ideas, total
 
     async def update_idea(
         self,
@@ -150,9 +205,11 @@ class IdeaService:
                 raise AuthorizationError("You can only edit your own ideas")
             if idea.status not in USER_EDITABLE_STATUSES:
                 raise AuthorizationError(
-                    f"Ideas in status '{idea.status.value}' cannot be edited by submitters"
+                    "Submitted ideas are read-only and cannot be edited by submitters"
                 )
         else:
+            if idea.status == IdeaStatus.DRAFT and idea.submitted_by != actor.id:
+                raise AuthorizationError("Private drafts can only be edited by their owner")
             if idea.status in ADMIN_LOCKED_STATUSES:
                 raise BadRequestError("Completed ideas cannot be modified directly")
 
@@ -221,8 +278,10 @@ class IdeaService:
                 raise AuthorizationError("You can only delete your own ideas")
             if idea.status not in USER_EDITABLE_STATUSES:
                 raise AuthorizationError(
-                    "Only submitted or revision-requested ideas can be withdrawn by their owner"
+                    "Submitted ideas cannot be deleted by their owner"
                 )
+        elif idea.status == IdeaStatus.DRAFT and idea.submitted_by != actor.id:
+            raise AuthorizationError("Private drafts can only be deleted by their owner")
 
         if idea.status in {IdeaStatus.IN_IMPLEMENTATION, IdeaStatus.COMPLETED}:
             raise BadRequestError(

@@ -55,6 +55,22 @@ class Settings(BaseSettings):
     OPENAI_EMBEDDING_DIMENSIONS: int = 1536
     OPENAI_TIMEOUT_SECONDS: int = Field(default=45, ge=5, le=180)
 
+    # Anthropic Claude
+    ANTHROPIC_API_KEY: str = ""
+    ANTHROPIC_BASE_URL: str = "https://api.anthropic.com/v1"
+    ANTHROPIC_MODEL: str = "claude-3-5-sonnet-latest"
+
+    # Google Gemini
+    GEMINI_API_KEY: str = ""
+    GEMINI_BASE_URL: str = "https://generativelanguage.googleapis.com/v1beta/openai/"
+    GEMINI_MODEL: str = "gemini-2.5-flash"
+    GEMINI_EMBEDDING_MODEL: str = "gemini-embedding-001"
+
+    # xAI Grok
+    XAI_API_KEY: str = ""
+    XAI_BASE_URL: str = "https://api.x.ai/v1"
+    XAI_MODEL: str = "grok-2-latest"
+
     # Evaluation Weights
     EVAL_WEIGHT_FEASIBILITY: float = Field(default=0.25, ge=0.0, le=1.0)
     EVAL_WEIGHT_BUSINESS_IMPACT: float = Field(default=0.35, ge=0.0, le=1.0)

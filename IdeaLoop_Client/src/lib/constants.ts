@@ -21,6 +21,7 @@ export const DEPARTMENTS = [
 ] as const;
 
 export const IDEA_STATUS_LABELS: Record<IdeaStatus, string> = {
+  DRAFT: "Draft",
   SUBMITTED: "Submitted",
   UNDER_REVIEW: "Under Review",
   NEEDS_REVISION: "Needs Revision",
@@ -35,6 +36,7 @@ export const IDEA_STATUS_VARIANTS: Record<
   IdeaStatus,
   "default" | "info" | "warning" | "success" | "secondary" | "destructive"
 > = {
+  DRAFT: "secondary",
   SUBMITTED: "info",
   UNDER_REVIEW: "warning",
   NEEDS_REVISION: "warning",
@@ -46,6 +48,7 @@ export const IDEA_STATUS_VARIANTS: Record<
 };
 
 export const ALLOWED_WORKFLOW_TRANSITIONS: Record<IdeaStatus, IdeaStatus[]> = {
+  DRAFT: ["SUBMITTED"],
   SUBMITTED: ["UNDER_REVIEW", "NEEDS_REVISION", "APPROVED", "PARKED", "REJECTED"],
   UNDER_REVIEW: ["NEEDS_REVISION", "APPROVED", "PARKED", "REJECTED"],
   NEEDS_REVISION: ["SUBMITTED", "UNDER_REVIEW", "APPROVED", "PARKED", "REJECTED"],
@@ -62,8 +65,7 @@ export const REASON_REQUIRED_STATUSES: ReadonlySet<IdeaStatus> = new Set([
 ]);
 
 export const USER_EDITABLE_STATUSES: ReadonlySet<IdeaStatus> = new Set([
-  "SUBMITTED",
-  "NEEDS_REVISION",
+  "DRAFT",
 ]);
 
 export const PROJECT_STATUS_LABELS: Record<ProjectStatus, string> = {

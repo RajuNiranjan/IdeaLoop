@@ -79,6 +79,18 @@ function IdeasPageContent() {
       render: (row) => <IdeaStatusBadge status={row.status} />,
     },
     {
+      key: "ai_status",
+      header: "AI Workflow",
+      render: (row) =>
+        row.ai_processing_status ? (
+          <span className="text-xs font-medium text-muted-foreground">
+            {row.ai_processing_status}
+          </span>
+        ) : (
+          <span className="text-xs text-muted-foreground">—</span>
+        ),
+    },
+    {
       key: "score",
       header: "AI Score",
       render: (row) =>
@@ -94,7 +106,9 @@ function IdeasPageContent() {
       key: "submitted",
       header: "Submitted",
       render: (row) => (
-        <span className="text-xs text-muted-foreground">{formatDate(row.submitted_at)}</span>
+        <span className="text-xs text-muted-foreground">
+          {row.submitted_at ? formatDate(row.submitted_at) : "Draft"}
+        </span>
       ),
     },
     {
@@ -129,9 +143,9 @@ function IdeasPageContent() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Ideas Catalog"
-        description="Browse, search, evaluate, and track innovation proposals across departments."
-        breadcrumbs={[{ label: "Dashboard", href: "/dashboard" }, { label: "Ideas" }]}
+        title="Submitted Ideas"
+        description="Track your submitted innovation proposals, AI processing status, and review outcomes."
+        breadcrumbs={[{ label: "Dashboard", href: "/dashboard" }, { label: "Submitted Ideas" }]}
         actions={
           <Button asChild>
             <Link href="/ideas/new">
@@ -193,19 +207,27 @@ function IdeasPageContent() {
         <div className="flex items-center gap-2">
           <Select
             aria-label="Sort ideas"
-            value={`${filters.sort_by}_${filters.sort_order}`}
+            value={`${filters.sort_by}:${filters.sort_order}`}
             onChange={(e) => {
-              const [sort_by, sort_order] = e.target.value.split("_") as [
-                "created_at" | "score",
+              const [sort_by, sort_order] = e.target.value.split(":") as [
+                NonNullable<IdeaListFilters["sort_by"]>,
                 "asc" | "desc",
               ];
               setFilters((prev) => ({ ...prev, page: 1, sort_by, sort_order }));
             }}
           >
-            <option value="created_at_desc">Newest First</option>
-            <option value="created_at_asc">Oldest First</option>
-            <option value="score_desc">Highest AI Score</option>
-            <option value="score_asc">Lowest AI Score</option>
+            <option value="created_at:desc">Newest First</option>
+            <option value="created_at:asc">Oldest First</option>
+            <option value="submitted_at:desc">Recently Submitted</option>
+            <option value="submitted_at:asc">Earliest Submitted</option>
+            <option value="title:asc">Name (A–Z)</option>
+            <option value="title:desc">Name (Z–A)</option>
+            <option value="status:asc">Status (A–Z)</option>
+            <option value="status:desc">Status (Z–A)</option>
+            <option value="department:asc">Department (A–Z)</option>
+            <option value="department:desc">Department (Z–A)</option>
+            <option value="score:desc">Highest AI Score</option>
+            <option value="score:asc">Lowest AI Score</option>
           </Select>
           <Button
             type="button"

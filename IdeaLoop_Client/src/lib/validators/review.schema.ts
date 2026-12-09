@@ -24,6 +24,7 @@ export type ReviewFormValues = z.infer<typeof reviewFormSchema>;
 export const decisionFormSchema = z
   .object({
     new_status: z.enum([
+      "DRAFT",
       "SUBMITTED",
       "UNDER_REVIEW",
       "NEEDS_REVISION",

@@ -5,12 +5,13 @@ from uuid import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
-from app.core.exceptions import AuthenticationError, ConflictError
+from app.core.exceptions import AuthenticationError, AuthorizationError, ConflictError
 from app.core.security import generate_secure_token, hash_token_sha256
 from app.models.oauth_account import OAuthAccount
 from app.models.oauth_state import OAuthState
 from app.models.user import User
 from app.repositories.user_repository import UserRepository
+from app.services.admin_service import get_runtime_sso_settings
 from app.services.audit_service import AuditService
 from app.services.oauth_service import get_oauth_provider
 from app.services.token_service import IssuedTokenPair, TokenService
@@ -25,6 +26,14 @@ class AuthService:
         self.token_service = TokenService(session)
         self.audit_service = AuditService(session)
 
+    async def _ensure_sso_provider_enabled(self, provider: OAuthProvider) -> None:
+        sso_cfg = await get_runtime_sso_settings(self.session)
+        key = f"{provider.value}_enabled"
+        if not sso_cfg.get(key, True):
+            raise AuthorizationError(
+                f"{provider.value.capitalize()} SSO is currently disabled by an administrator."
+            )
+
     async def initiate_oauth_login(
         self,
         *,
@@ -32,6 +41,7 @@ class AuthService:
         link_user_id: UUID | None = None,
         redirect_after: str | None = None,
     ) -> str:
+        await self._ensure_sso_provider_enabled(provider)
         oauth_provider = get_oauth_provider(provider)
         raw_state = generate_secure_token(32)
         nonce = generate_secure_token(32)
@@ -60,6 +70,8 @@ class AuthService:
     ) -> tuple[IssuedTokenPair, str | None]:
         if not code or not state:
             raise AuthenticationError("Missing OAuth authorization code or state")
+
+        await self._ensure_sso_provider_enabled(provider)
 
         state_hash = hash_token_sha256(state)
         state_record = await self.user_repo.consume_oauth_state(state_hash, provider)

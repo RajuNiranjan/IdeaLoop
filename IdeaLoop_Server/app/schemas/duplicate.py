@@ -59,3 +59,15 @@ class DuplicateDetectionResponse(BaseModel):
     idea_id: UUID
     matches: list[SimilarIdeaMatch] = Field(default_factory=list)
     existing_relationships: list[IdeaRelationshipResponse] = Field(default_factory=list)
+
+
+class PreSubmitDuplicateCheckRequest(BaseModel):
+    title: str = Field(..., min_length=5, max_length=255)
+    description: str = Field(..., min_length=20, max_length=10000)
+    department: str | None = Field(default=None, max_length=120)
+    expected_impact: str | None = Field(default=None, max_length=5000)
+
+
+class PreSubmitDuplicateCheckResponse(BaseModel):
+    matches: list[SimilarIdeaMatch] = Field(default_factory=list)
+    has_potential_duplicates: bool = False
