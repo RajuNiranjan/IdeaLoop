@@ -18,9 +18,9 @@ class AIEvaluationOutput(BaseModel):
     cost_effort_rationale: str = Field(..., min_length=10)
     strategic_alignment_rationale: str = Field(..., min_length=10)
 
-    strengths: list[str] = Field(..., min_length=1)
-    weaknesses: list[str] = Field(..., min_length=1)
-    risks: list[str] = Field(..., min_length=1)
+    strengths: list[str] = Field(default_factory=list)
+    weaknesses: list[str] = Field(default_factory=list)
+    risks: list[str] = Field(default_factory=list)
     missing_information: list[str] = Field(default_factory=list)
 
     @field_validator("strengths", "weaknesses", "risks", "missing_information")
@@ -30,13 +30,13 @@ class AIEvaluationOutput(BaseModel):
 
 
 class AIImprovementOutput(BaseModel):
-    mvp_recommendations: list[str] = Field(..., min_length=1)
-    scope_reduction_suggestions: list[str] = Field(..., min_length=1)
-    technical_improvements: list[str] = Field(..., min_length=1)
-    potential_risks: list[str] = Field(..., min_length=1)
-    edge_cases: list[str] = Field(..., min_length=1)
+    mvp_recommendations: list[str] = Field(default_factory=list)
+    scope_reduction_suggestions: list[str] = Field(default_factory=list)
+    technical_improvements: list[str] = Field(default_factory=list)
+    potential_risks: list[str] = Field(default_factory=list)
+    edge_cases: list[str] = Field(default_factory=list)
     missing_requirements: list[str] = Field(default_factory=list)
-    success_metrics: list[str] = Field(..., min_length=1)
+    success_metrics: list[str] = Field(default_factory=list)
     suggested_implementation_approach: str = Field(..., min_length=20)
 
     @field_validator(
