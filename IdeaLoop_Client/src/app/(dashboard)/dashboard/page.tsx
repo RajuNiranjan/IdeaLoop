@@ -35,7 +35,8 @@ const DashboardCharts = dynamic(
 
 export default function DashboardPage() {
   const { user, role } = useCurrentUser();
-  const isAdmin = role === "ADMIN" || role === "SUPERADMIN";
+  const isSuperAdmin = role === "SUPERADMIN";
+  const isAdmin = role === "ADMIN";
 
   const overviewQuery = useDashboardOverview();
   const deptQuery = useDepartmentStats();
@@ -44,7 +45,7 @@ export default function DashboardPage() {
   const recentIdeasQuery = useIdeas({
     page: 1,
     page_size: 10,
-    own_only: !isAdmin,
+    own_only: !isSuperAdmin && !isAdmin,
     sort_by: "created_at",
     sort_order: "desc",
   });
@@ -79,9 +80,11 @@ export default function DashboardPage() {
       <PageHeader
         title={`Welcome back, ${user?.full_name.split(" ")[0] ?? "Innovator"}`}
         description={
-          isAdmin
+          isSuperAdmin
             ? "Organization-wide innovation pipeline, AI evaluation metrics, and realised business impact."
-            : "Track your submitted ideas, AI evaluations, and active innovation initiatives."
+            : isAdmin
+              ? "Assigned reviews, team ideas, and implementation tracking."
+              : "Track your personal submitted ideas, AI evaluations, and active innovation initiatives."
         }
         actions={
           <Button asChild>
@@ -107,7 +110,13 @@ export default function DashboardPage() {
         <Card>
           <CardHeader className="flex flex-row items-center justify-between">
             <div>
-              <CardTitle>{isAdmin ? "Recent Organization Ideas" : "My Recent Ideas"}</CardTitle>
+              <CardTitle>
+                {isSuperAdmin
+                  ? "All Organization Ideas"
+                  : isAdmin
+                    ? "Assigned & Team Ideas"
+                    : "My Submitted Ideas"}
+              </CardTitle>
               <CardDescription>Latest submissions and AI scores</CardDescription>
             </div>
             <Button variant="ghost" size="sm" asChild>

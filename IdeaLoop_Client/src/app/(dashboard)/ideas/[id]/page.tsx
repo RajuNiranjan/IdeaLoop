@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
-import { Lock, Pencil, Rocket, Send, Sparkles, Trash2 } from "lucide-react";
+import { Lock, Pencil, RefreshCw, Rocket, Send, Sparkles, Trash2 } from "lucide-react";
 
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { ErrorState } from "@/components/common/error-state";
@@ -61,11 +61,10 @@ export default function IdeaDetailPage() {
 
   const idea = ideaQuery.data;
   const isOwner = idea.submitted_by === user?.id;
-  const canEdit =
-    (isAdmin && idea.status !== "COMPLETED") ||
-    (isOwner && USER_EDITABLE_STATUSES.has(idea.status));
+  const isSuperAdmin = role === "SUPERADMIN";
+  const canEdit = isOwner && USER_EDITABLE_STATUSES.has(idea.status);
   const canDelete =
-    (isAdmin && idea.status !== "IN_IMPLEMENTATION" && idea.status !== "COMPLETED") ||
+    (isSuperAdmin && idea.status !== "IN_IMPLEMENTATION" && idea.status !== "COMPLETED") ||
     (isOwner && USER_EDITABLE_STATUSES.has(idea.status));
 
   const linkedProject = (implementationsQuery.data?.data ?? []).find(
@@ -102,6 +101,18 @@ export default function IdeaDetailPage() {
         ]}
         actions={
           <div className="flex flex-wrap items-center gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => ideaQuery.refetch()}
+              disabled={ideaQuery.isFetching}
+            >
+              <RefreshCw
+                className={`h-3.5 w-3.5 ${ideaQuery.isFetching ? "animate-spin" : ""}`}
+              />
+              Refresh
+            </Button>
             <IdeaStatusBadge status={idea.status} />
             {isOwner && idea.status !== "DRAFT" && !isAdmin ? (
               <Badge variant="secondary" className="gap-1">

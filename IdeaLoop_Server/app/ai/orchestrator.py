@@ -59,6 +59,27 @@ PROVIDER_SPECS: dict[str, ProviderSpec] = {
         default_priority=4,
         description="xAI Grok models via xAI API",
     ),
+    "nvidia_ultra": ProviderSpec(
+        id="nvidia_ultra",
+        label="NVIDIA Nemotron 3 Ultra 550B",
+        supports_embeddings=False,
+        default_priority=1,
+        description="Deep idea evaluation, feasibility, business impact, cost/effort, and risk scoring",
+    ),
+    "nvidia_lightning": ProviderSpec(
+        id="nvidia_lightning",
+        label="NVIDIA Nemotron 3.5 Lightning 30B",
+        supports_embeddings=False,
+        default_priority=2,
+        description="Fast idea categorization, overlap explanation, and improvement suggestions",
+    ),
+    "nvidia_embed": ProviderSpec(
+        id="nvidia_embed",
+        label="NVIDIA Nemotron Embed 1B",
+        supports_embeddings=True,
+        default_priority=2,
+        description="Semantic embeddings for duplicate and overlap detection",
+    ),
 }
 
 
@@ -129,6 +150,30 @@ def _resolve_provider_credentials(provider_id: str) -> tuple[str, str, str, str 
             settings.XAI_BASE_URL.strip() or "https://api.x.ai/v1",
             settings.XAI_MODEL,
             None,
+        )
+
+    if provider_id == "nvidia_ultra":
+        return (
+            settings.NVIDIA_ULTRA_API_KEY.strip(),
+            settings.NVIDIA_ULTRA_BASE_URL.strip() or "https://integrate.api.nvidia.com/v1",
+            settings.NVIDIA_ULTRA_MODEL,
+            None,
+        )
+
+    if provider_id == "nvidia_lightning":
+        return (
+            settings.NVIDIA_LIGHTNING_API_KEY.strip(),
+            settings.NVIDIA_LIGHTNING_BASE_URL.strip() or "https://integrate.api.nvidia.com/v1",
+            settings.NVIDIA_LIGHTNING_MODEL,
+            None,
+        )
+
+    if provider_id == "nvidia_embed":
+        return (
+            settings.NVIDIA_EMBED_API_KEY.strip(),
+            settings.NVIDIA_EMBED_BASE_URL.strip() or "https://integrate.api.nvidia.com/v1",
+            settings.NVIDIA_EMBED_MODEL,
+            settings.NVIDIA_EMBED_MODEL,
         )
 
     return "", "", "", None
@@ -240,7 +285,9 @@ class AIOrchestrator:
 
     @staticmethod
     def _strip_json_fences(raw_text: str) -> str:
-        text = raw_text.strip()
+        import re
+
+        text = re.sub(r"<think>.*?</think>", "", raw_text, flags=re.DOTALL).strip()
         if text.startswith("```"):
             lines = text.splitlines()
             if lines and lines[0].startswith("```"):
@@ -248,6 +295,11 @@ class AIOrchestrator:
             if lines and lines[-1].strip() == "```":
                 lines = lines[:-1]
             text = "\n".join(lines).strip()
+        if not text.startswith("{"):
+            start_idx = text.find("{")
+            end_idx = text.rfind("}")
+            if start_idx != -1 and end_idx > start_idx:
+                text = text[start_idx : end_idx + 1]
         return text
 
     async def _record_log(
@@ -338,15 +390,20 @@ class AIOrchestrator:
             base_url=provider.base_url,
             timeout=float(settings.OPENAI_TIMEOUT_SECONDS),
         )
-        completion = await client.chat.completions.create(
-            model=model,
-            temperature=temperature,
-            response_format={"type": "json_object"},
-            messages=[
+        kwargs: dict[str, Any] = {
+            "model": model,
+            "temperature": temperature,
+            "messages": [
                 {"role": "system", "content": system_prompt},
                 {"role": "user", "content": user_prompt},
             ],
-        )
+        }
+        if provider.id.startswith("nvidia_"):
+            kwargs["extra_body"] = {"chat_template_kwargs": {"enable_thinking": False}}
+        else:
+            kwargs["response_format"] = {"type": "json_object"}
+
+        completion = await client.chat.completions.create(**kwargs)
         content = completion.choices[0].message.content if completion.choices else None
         tokens = completion.usage.total_tokens if getattr(completion, "usage", None) else None
         return content or "", tokens
@@ -465,6 +522,24 @@ class AIOrchestrator:
                 "No enabled AI providers have valid backend API credentials configured."
             )
 
+        # Task-aware routing so specialized models share the workload
+        schema_name = response_model.__name__
+        if schema_name == "AIEvaluationOutput" or operation == "evaluation":
+            preferred_order = {"nvidia_ultra": 0, "nvidia_lightning": 3}
+        elif schema_name in {"AIImprovementOutput", "AIDuplicateExplanationOutput"} or operation in {
+            "suggestions",
+            "duplicate_explanation",
+        }:
+            preferred_order = {"nvidia_lightning": 0, "nvidia_ultra": 3}
+        else:
+            preferred_order = {}
+
+        if preferred_order:
+            candidates = sorted(
+                candidates,
+                key=lambda p: (preferred_order.get(p.id, 1), p.priority),
+            )
+
         if self.strategy == "primary_only":
             candidates = candidates[:1]
 
@@ -571,11 +646,20 @@ class AIOrchestrator:
                     base_url=provider.base_url,
                     timeout=float(settings.OPENAI_TIMEOUT_SECONDS),
                 )
-                response = await client.embeddings.create(
-                    model=target_model,
-                    input=text,
-                    dimensions=settings.OPENAI_EMBEDDING_DIMENSIONS,
-                )
+                embed_kwargs: dict[str, Any] = {
+                    "model": target_model,
+                    "input": text,
+                    "dimensions": settings.OPENAI_EMBEDDING_DIMENSIONS,
+                }
+                if provider.id == "nvidia_embed":
+                    embed_kwargs["extra_body"] = {"input_type": "passage"}
+
+                response = await client.embeddings.create(**embed_kwargs)
+                vec = list(response.data[0].embedding)
+                if len(vec) != settings.OPENAI_EMBEDDING_DIMENSIONS:
+                    raise ValueError(
+                        f"Embedding dimension mismatch: expected {settings.OPENAI_EMBEDDING_DIMENSIONS}, got {len(vec)}"
+                    )
                 latency_ms = int((time.monotonic() - start) * 1000)
                 await self._record_log(
                     provider=provider.id,
@@ -586,7 +670,7 @@ class AIOrchestrator:
                 )
                 if provider.id not in self.providers_used:
                     self.providers_used.append(provider.id)
-                return list(response.data[0].embedding), f"{provider.id}:{target_model}"
+                return vec, f"{provider.id}:{target_model}"
             except Exception as exc:
                 latency_ms = int((time.monotonic() - start) * 1000)
                 await self._record_log(
@@ -602,3 +686,65 @@ class AIOrchestrator:
         raise ExternalServiceUnavailableError(
             "Embedding generation failed across all enabled providers."
         ) from last_error
+
+    async def rerank_candidates(
+        self, *, query: str, documents: list[str]
+    ) -> list[tuple[int, float]] | None:
+        """Rerank candidate documents using NVIDIA Nemotron Rerank if configured."""
+        api_key = settings.NVIDIA_RERANK_API_KEY.strip()
+        if not api_key or len(documents) < 2:
+            return None
+
+        url = settings.NVIDIA_RERANK_BASE_URL.strip()
+        if not url.endswith("/reranking") and not url.endswith("/ranking"):
+            url = f"{url.rstrip('/')}/ranking"
+
+        start = time.monotonic()
+        try:
+            async with httpx.AsyncClient(timeout=float(settings.OPENAI_TIMEOUT_SECONDS)) as client:
+                resp = await client.post(
+                    url,
+                    headers={
+                        "Authorization": f"Bearer {api_key}",
+                        "Content-Type": "application/json",
+                    },
+                    json={
+                        "model": settings.NVIDIA_RERANK_MODEL,
+                        "query": {"text": query},
+                        "passages": [{"text": doc} for doc in documents],
+                    },
+                )
+                resp.raise_for_status()
+                data = resp.json()
+
+            rankings = data.get("rankings") or []
+            parsed = [
+                (int(item["index"]), float(item["logit"]))
+                for item in rankings
+                if "index" in item and "logit" in item
+            ]
+            usage = data.get("usage") or {}
+            tokens = usage.get("total_tokens") if isinstance(usage, dict) else None
+            latency_ms = int((time.monotonic() - start) * 1000)
+            await self._record_log(
+                provider="nvidia_rerank",
+                model=settings.NVIDIA_RERANK_MODEL,
+                operation="rerank",
+                status="SUCCESS",
+                latency_ms=latency_ms,
+                tokens_used=tokens,
+            )
+            if "nvidia_rerank" not in self.providers_used:
+                self.providers_used.append("nvidia_rerank")
+            return parsed or None
+        except Exception as exc:
+            latency_ms = int((time.monotonic() - start) * 1000)
+            await self._record_log(
+                provider="nvidia_rerank",
+                model=settings.NVIDIA_RERANK_MODEL,
+                operation="rerank",
+                status="FAILED",
+                latency_ms=latency_ms,
+                error_message=str(exc),
+            )
+            return None

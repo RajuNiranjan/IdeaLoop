@@ -7,7 +7,7 @@ from tests.conftest import auth_headers_for
 
 @pytest.mark.asyncio
 async def test_implementation_impact_and_dashboard_aggregations(
-    client, regular_user, admin_user
+    client, regular_user, admin_user, superadmin_user
 ):
     # 1. Submit two ideas
     idea_a = (
@@ -129,29 +129,37 @@ async def test_implementation_impact_and_dashboard_aggregations(
     assert metric_upd.status_code == 200
     assert metric_upd.json()["data"]["actual_value"] == 10.5
 
-    # 5. Dashboard endpoints
+    # 5. Dashboard endpoints (SUPERADMIN sees organization-wide totals; regular_user sees personal scope)
     overview = await client.get(
         "/api/v1/dashboard/overview",
-        headers=auth_headers_for(admin_user),
+        headers=auth_headers_for(superadmin_user),
     )
     assert overview.status_code == 200
     ov_data = overview.json()["data"]
+    assert ov_data["scope"] == "organization"
     assert ov_data["total_ideas"] == 2
     assert ov_data["in_implementation_ideas"] == 1
     assert ov_data["rejected_ideas"] == 1
     assert ov_data["approval_rate_percentage"] == 50.0
     assert ov_data["realised_impact_metrics_count"] == 1
 
+    user_overview = await client.get(
+        "/api/v1/dashboard/overview",
+        headers=auth_headers_for(regular_user),
+    )
+    assert user_overview.status_code == 200
+    assert user_overview.json()["data"]["scope"] == "personal"
+
     dept_stats = await client.get(
         "/api/v1/dashboard/department-stats",
-        headers=auth_headers_for(admin_user),
+        headers=auth_headers_for(superadmin_user),
     )
     assert dept_stats.status_code == 200
     assert len(dept_stats.json()["data"]) == 2
 
     impact_dash = await client.get(
         "/api/v1/dashboard/impact",
-        headers=auth_headers_for(admin_user),
+        headers=auth_headers_for(superadmin_user),
     )
     assert impact_dash.status_code == 200
     assert impact_dash.json()["data"]["by_unit"][0]["total_planned"] == 12.0

@@ -41,9 +41,12 @@ export function IdeaForm({
     register,
     handleSubmit,
     getValues,
-    formState: { errors },
+    watch,
+    formState: { errors, isDirty, isValid },
   } = useForm<IdeaFormValues>({
     resolver: zodResolver(ideaFormSchema),
+    mode: "onTouched",
+    reValidateMode: "onChange",
     defaultValues: {
       title: defaultValues?.title ?? "",
       department: defaultValues?.department ?? DEPARTMENTS[0],
@@ -51,6 +54,11 @@ export function IdeaForm({
       expected_impact: defaultValues?.expected_impact ?? "",
     },
   });
+
+  const titleValue = watch("title") ?? "";
+  const descriptionValue = watch("description") ?? "";
+  const impactValue = watch("expected_impact") ?? "";
+  const isEditUnchangedOrInvalid = mode === "edit" && (!isDirty || !isValid);
 
   const [checkingDuplicates, setCheckingDuplicates] = useState(false);
   const [duplicateMatches, setDuplicateMatches] = useState<SimilarIdeaMatch[] | null>(null);
@@ -96,7 +104,12 @@ export function IdeaForm({
       <CardContent>
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-5" noValidate>
           <div className="space-y-1.5">
-            <Label htmlFor="title">Idea Title *</Label>
+            <div className="flex items-center justify-between">
+              <Label htmlFor="title">Idea Title *</Label>
+              <span className="text-[11px] text-muted-foreground">
+                {titleValue.trim().length}/200
+              </span>
+            </div>
             <Input
               id="title"
               placeholder="e.g., Automated QA Environment Booking Bot"
@@ -131,7 +144,12 @@ export function IdeaForm({
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="description">Detailed Description *</Label>
+            <div className="flex items-center justify-between">
+              <Label htmlFor="description">Detailed Description *</Label>
+              <span className="text-[11px] text-muted-foreground">
+                {descriptionValue.trim().length}/5000 (min 30)
+              </span>
+            </div>
             <Textarea
               id="description"
               rows={6}
@@ -149,7 +167,12 @@ export function IdeaForm({
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="expected_impact">Expected Business Impact *</Label>
+            <div className="flex items-center justify-between">
+              <Label htmlFor="expected_impact">Expected Business Impact *</Label>
+              <span className="text-[11px] text-muted-foreground">
+                {impactValue.trim().length}/2500 (min 10)
+              </span>
+            </div>
             <Textarea
               id="expected_impact"
               rows={3}
@@ -239,7 +262,11 @@ export function IdeaForm({
                 Save as Draft
               </Button>
             ) : null}
-            <Button type="submit" isLoading={isSubmitting} disabled={isSubmitting}>
+            <Button
+              type="submit"
+              isLoading={isSubmitting}
+              disabled={isSubmitting || isEditUnchangedOrInvalid}
+            >
               {mode === "create" ? "Submit Idea" : "Save Changes"}
             </Button>
           </div>

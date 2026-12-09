@@ -50,11 +50,13 @@ class IdeaRepository(BaseRepository[Idea]):
                 selectinload(Idea.submitter),
                 selectinload(Idea.assigned_reviewer),
                 selectinload(Idea.ai_workflow_runs),
+                selectinload(Idea.implementation_project),
             )
             .where(Idea.id == idea_id)
         )
         if not include_deleted:
             stmt = stmt.where(Idea.is_deleted.is_(False))
+        stmt = stmt.execution_options(populate_existing=True)
         result = await self.session.execute(stmt)
         return result.scalar_one_or_none()
 
@@ -80,6 +82,7 @@ class IdeaRepository(BaseRepository[Idea]):
         restrict_to_user_id: UUID | None = None,
         drafts_only: bool = False,
         viewer_user_id: UUID | None = None,
+        viewer_role: str | None = None,
         viewer_is_admin: bool = False,
     ) -> tuple[list[Idea], int]:
         stmt = select(Idea).options(
@@ -95,7 +98,17 @@ class IdeaRepository(BaseRepository[Idea]):
                 filters.append(Idea.submitted_by == viewer_user_id)
         else:
             filters.append(Idea.status != IdeaStatus.DRAFT)
-            if not viewer_is_admin and viewer_user_id is not None:
+            if viewer_role == "SUPERADMIN" or (viewer_role is None and viewer_is_admin):
+                pass  # SUPERADMIN sees all non-draft submitted ideas
+            elif viewer_role == "ADMIN" and viewer_user_id is not None:
+                filters.append(
+                    or_(
+                        Idea.submitted_by == viewer_user_id,
+                        Idea.assigned_reviewer_id == viewer_user_id,
+                        Idea.is_shared.is_(True),
+                    )
+                )
+            elif viewer_user_id is not None:
                 filters.append(
                     or_(
                         Idea.submitted_by == viewer_user_id,

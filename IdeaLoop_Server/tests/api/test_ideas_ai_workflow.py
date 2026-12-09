@@ -8,7 +8,7 @@ from tests.conftest import auth_headers_for
 
 @pytest.mark.asyncio
 async def test_idea_crud_validation_pagination_and_ownership(
-    client, regular_user, second_user, admin_user
+    client, regular_user, second_user, admin_user, superadmin_user
 ):
     # Validation error on too-short title/description
     bad_resp = await client.post(
@@ -85,10 +85,10 @@ async def test_idea_crud_validation_pagination_and_ownership(
     )
     assert edit_after_submit.status_code == 403
 
-    # Pagination (admin sees all submitted ideas across users)
+    # Pagination (superadmin sees all submitted ideas across users)
     page1 = await client.get(
         "/api/v1/ideas?page=1&page_size=1",
-        headers=auth_headers_for(admin_user),
+        headers=auth_headers_for(superadmin_user),
     )
     assert page1.status_code == 200
     assert len(page1.json()["data"]) == 1

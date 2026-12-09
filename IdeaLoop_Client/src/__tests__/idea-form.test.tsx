@@ -47,4 +47,34 @@ describe("IdeaForm validation and double-submit protection", () => {
     rerender(<IdeaForm mode="create" isSubmitting={true} onSubmit={onSubmit} />);
     expect(screen.getByRole("button", { name: /submit idea/i })).toBeDisabled();
   });
+
+  it("in edit mode, disables Save Changes until a valid change is made", async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn();
+
+    render(
+      <IdeaForm
+        mode="edit"
+        isSubmitting={false}
+        defaultValues={{
+          title: "Initial Draft Title",
+          department: "QA",
+          description: "This is a sufficiently detailed description of at least thirty characters.",
+          expected_impact: "Saves 5 hours per sprint.",
+        }}
+        onSubmit={onSubmit}
+      />
+    );
+
+    const saveButton = screen.getByRole("button", { name: /save changes/i });
+    expect(saveButton).toBeDisabled();
+
+    const titleInput = screen.getByLabelText(/idea title/i);
+    await user.clear(titleInput);
+    await user.type(titleInput, "Updated Draft Title");
+
+    await waitFor(() => {
+      expect(saveButton).toBeEnabled();
+    });
+  });
 });

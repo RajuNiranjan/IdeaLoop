@@ -33,11 +33,20 @@ class IdeaService:
         # Drafts are strictly private to their respective owners
         if idea.status == IdeaStatus.DRAFT:
             return idea.submitted_by == user.id
-        if user.role in {Role.ADMIN, Role.SUPERADMIN}:
+        # Only SUPERADMIN can view all users' submitted ideas
+        if user.role == Role.SUPERADMIN:
             return True
         if idea.submitted_by == user.id:
             return True
-        # Submitted ideas are visible only to owners unless explicitly shared
+        if user.role == Role.ADMIN and (
+            idea.assigned_reviewer_id == user.id
+            or (
+                getattr(idea, "implementation_project", None) is not None
+                and idea.implementation_project.owner_id == user.id
+            )
+        ):
+            return True
+        # Regular users only see their own ideas unless explicitly shared
         return bool(idea.is_shared)
 
     async def create_idea(
@@ -184,7 +193,8 @@ class IdeaService:
             restrict_to_user_id=restrict_user_id,
             drafts_only=drafts_only,
             viewer_user_id=actor.id,
-            viewer_is_admin=is_admin,
+            viewer_role=actor.role.value,
+            viewer_is_admin=actor.role == Role.SUPERADMIN,
         )
 
     async def update_idea(
@@ -199,19 +209,12 @@ class IdeaService:
         if idea is None:
             raise NotFoundError("Idea not found")
 
-        is_admin = actor.role in {Role.ADMIN, Role.SUPERADMIN}
-        if not is_admin:
-            if idea.submitted_by != actor.id:
-                raise AuthorizationError("You can only edit your own ideas")
-            if idea.status not in USER_EDITABLE_STATUSES:
-                raise AuthorizationError(
-                    "Submitted ideas are read-only and cannot be edited by submitters"
-                )
-        else:
-            if idea.status == IdeaStatus.DRAFT and idea.submitted_by != actor.id:
-                raise AuthorizationError("Private drafts can only be edited by their owner")
-            if idea.status in ADMIN_LOCKED_STATUSES:
-                raise BadRequestError("Completed ideas cannot be modified directly")
+        if idea.submitted_by != actor.id:
+            raise AuthorizationError("Only the idea owner can edit their own draft")
+        if idea.status not in USER_EDITABLE_STATUSES:
+            raise AuthorizationError(
+                "Submitted ideas are immutable and cannot be modified"
+            )
 
         before = {
             "title": idea.title,
@@ -228,20 +231,6 @@ class IdeaService:
             idea.department = payload.department
         if payload.expected_impact is not None:
             idea.expected_impact = payload.expected_impact
-
-        # If submitter edits an idea in NEEDS_REVISION, automatically resubmit to SUBMITTED
-        if not is_admin and idea.status == IdeaStatus.NEEDS_REVISION:
-            prev_status = idea.status
-            idea.status = IdeaStatus.SUBMITTED
-            self.session.add(
-                IdeaStatusHistory(
-                    idea_id=idea.id,
-                    previous_status=prev_status,
-                    new_status=IdeaStatus.SUBMITTED,
-                    changed_by=actor.id,
-                    reason="Idea revised and resubmitted by author",
-                )
-            )
 
         await self.audit_service.log(
             action=AuditAction.IDEA_UPDATED,
@@ -272,10 +261,10 @@ class IdeaService:
         if idea is None:
             raise NotFoundError("Idea not found")
 
-        is_admin = actor.role in {Role.ADMIN, Role.SUPERADMIN}
-        if not is_admin:
+        is_superadmin = actor.role == Role.SUPERADMIN
+        if not is_superadmin:
             if idea.submitted_by != actor.id:
-                raise AuthorizationError("You can only delete your own ideas")
+                raise AuthorizationError("Only the idea owner or SUPERADMIN can delete this idea")
             if idea.status not in USER_EDITABLE_STATUSES:
                 raise AuthorizationError(
                     "Submitted ideas cannot be deleted by their owner"

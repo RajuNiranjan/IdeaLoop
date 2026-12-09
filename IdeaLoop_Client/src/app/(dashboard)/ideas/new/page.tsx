@@ -12,8 +12,8 @@ export default function NewIdeaPage() {
   const createIdea = useCreateIdea();
 
   const handleSubmit = async (values: IdeaFormValues) => {
-    const created = await createIdea.mutateAsync({ ...values, is_draft: false });
-    router.push(`/ideas/${created.id}`);
+    await createIdea.mutateAsync({ ...values, is_draft: false });
+    router.push("/ideas");
   };
 
   const handleSaveDraft = async (values: IdeaFormValues) => {

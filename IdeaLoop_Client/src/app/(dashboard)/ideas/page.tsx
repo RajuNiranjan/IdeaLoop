@@ -3,8 +3,9 @@
 import { Suspense, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Eye, Pencil, PlusCircle, Search } from "lucide-react";
+import { Eye, Pencil, PlusCircle, RefreshCw, Search, Trash2 } from "lucide-react";
 
+import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { DataTable, type DataColumn } from "@/components/common/data-table";
 import { ErrorState } from "@/components/common/error-state";
 import { PageHeader } from "@/components/common/page-header";
@@ -13,7 +14,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { useCurrentUser } from "@/hooks/use-current-user";
-import { useIdeas } from "@/hooks/use-ideas";
+import { useDeleteIdea, useIdeas } from "@/hooks/use-ideas";
 import { DEPARTMENTS, IDEA_STATUS_LABELS, USER_EDITABLE_STATUSES } from "@/lib/constants";
 import { formatDate } from "@/lib/utils";
 import type { IdeaListFilters, IdeaListItem, IdeaStatus } from "@/types/idea";
@@ -21,7 +22,9 @@ import type { IdeaListFilters, IdeaListItem, IdeaStatus } from "@/types/idea";
 function IdeasPageContent() {
   const searchParams = useSearchParams();
   const { user, role } = useCurrentUser();
-  const isAdmin = role === "ADMIN" || role === "SUPERADMIN";
+  const isSuperAdmin = role === "SUPERADMIN";
+  const [deleteTarget, setDeleteTarget] = useState<IdeaListItem | null>(null);
+  const deleteIdea = useDeleteIdea();
 
   const [filters, setFilters] = useState<IdeaListFilters>({
     page: 1,
@@ -117,7 +120,9 @@ function IdeasPageContent() {
       className: "text-right",
       render: (row) => {
         const canEdit =
-          (isAdmin && row.status !== "COMPLETED") ||
+          row.submitted_by === user?.id && USER_EDITABLE_STATUSES.has(row.status);
+        const canDelete =
+          (isSuperAdmin && row.status !== "IN_IMPLEMENTATION" && row.status !== "COMPLETED") ||
           (row.submitted_by === user?.id && USER_EDITABLE_STATUSES.has(row.status));
 
         return (
@@ -134,6 +139,17 @@ function IdeasPageContent() {
                 </Link>
               </Button>
             ) : null}
+            {canDelete ? (
+              <Button
+                variant="ghost"
+                size="icon"
+                className="text-destructive hover:text-destructive"
+                title="Delete idea"
+                onClick={() => setDeleteTarget(row)}
+              >
+                <Trash2 className="h-4 w-4" />
+              </Button>
+            ) : null}
           </div>
         );
       },
@@ -147,12 +163,25 @@ function IdeasPageContent() {
         description="Track your submitted innovation proposals, AI processing status, and review outcomes."
         breadcrumbs={[{ label: "Dashboard", href: "/dashboard" }, { label: "Submitted Ideas" }]}
         actions={
-          <Button asChild>
-            <Link href="/ideas/new">
-              <PlusCircle className="h-4 w-4" />
-              Submit Idea
-            </Link>
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => ideasQuery.refetch()}
+              disabled={ideasQuery.isFetching}
+            >
+              <RefreshCw
+                className={`h-4 w-4 ${ideasQuery.isFetching ? "animate-spin" : ""}`}
+              />
+              Refresh
+            </Button>
+            <Button asChild>
+              <Link href="/ideas/new">
+                <PlusCircle className="h-4 w-4" />
+                Submit Idea
+              </Link>
+            </Button>
+          </div>
         }
       />
 
@@ -265,6 +294,21 @@ function IdeasPageContent() {
           }
         />
       )}
+
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        onOpenChange={(open) => !open && setDeleteTarget(null)}
+        title={`Delete ${deleteTarget?.idea_code ?? ""}?`}
+        description="This action archives the idea and removes it from active listings."
+        confirmLabel="Delete Idea"
+        variant="destructive"
+        isLoading={deleteIdea.isPending}
+        onConfirm={async () => {
+          if (!deleteTarget) return;
+          await deleteIdea.mutateAsync(deleteTarget.id);
+          setDeleteTarget(null);
+        }}
+      />
     </div>
   );
 }

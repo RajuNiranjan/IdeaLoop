@@ -300,6 +300,7 @@ class ImplementationService:
 
         await self.session.flush()
         new_progress = await self._recalculate_project_progress(project)
+        await self.session.flush()
 
         # If all milestones completed and parent idea is IN_IMPLEMENTATION, transition idea to COMPLETED
         if project.status == ProjectStatus.COMPLETED:

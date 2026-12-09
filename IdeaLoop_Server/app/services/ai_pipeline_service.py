@@ -87,7 +87,7 @@ async def run_auto_ai_pipeline(
             )
             steps_completed.append("evaluation")
             results_summary["overall_score"] = eval_res.overall_score
-            results_summary["evaluation_model"] = eval_res.model_used
+            results_summary["evaluation_model"] = eval_res.ai_model
         except Exception as exc:
             await session.rollback()
             steps_failed["evaluation"] = str(exc)
@@ -117,7 +117,7 @@ async def run_auto_ai_pipeline(
                 idea_id=idea_id, actor=actor
             )
             steps_completed.append("suggestions")
-            results_summary["suggestions_model"] = sug_res.model_used
+            results_summary["suggestions_model"] = sug_res.ai_model
         except Exception as exc:
             await session.rollback()
             steps_failed["suggestions"] = str(exc)

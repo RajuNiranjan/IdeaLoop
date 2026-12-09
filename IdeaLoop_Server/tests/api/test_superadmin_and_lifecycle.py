@@ -21,6 +21,9 @@ async def test_draft_privacy_and_submitted_idea_immutability(client, db_session)
     admin = await create_test_user(
         db_session, email="admin@example.com", full_name="Admin User", role=Role.ADMIN
     )
+    superadmin = await create_test_user(
+        db_session, email="sa_view@example.com", full_name="Super Admin", role=Role.SUPERADMIN
+    )
 
     # 1. Owner creates a private draft
     create_resp = await client.post(
@@ -89,9 +92,27 @@ async def test_draft_privacy_and_submitted_idea_immutability(client, db_session)
     assert other_list.status_code == 200
     assert all(item["id"] != draft_id for item in other_list.json()["data"])
 
-    # 7. Admin CAN view submitted ideas
+    # 7. Unassigned ADMIN cannot view all users' ideas; only SUPERADMIN can view all submitted ideas
     assert (
         await client.get(f"/api/v1/ideas/{draft_id}", headers=auth_headers_for(admin))
+    ).status_code == 403
+    assert (
+        await client.get(f"/api/v1/ideas/{draft_id}", headers=auth_headers_for(superadmin))
+    ).status_code == 200
+
+    # 8. SUPERADMIN cannot modify user-submitted idea content, but CAN delete it (ADMIN cannot delete)
+    assert (
+        await client.put(
+            f"/api/v1/ideas/{draft_id}",
+            headers=auth_headers_for(superadmin),
+            json={"title": "SuperAdmin Cannot Modify"},
+        )
+    ).status_code == 403
+    assert (
+        await client.delete(f"/api/v1/ideas/{draft_id}", headers=auth_headers_for(admin))
+    ).status_code == 403
+    assert (
+        await client.delete(f"/api/v1/ideas/{draft_id}", headers=auth_headers_for(superadmin))
     ).status_code == 200
 
 

@@ -91,6 +91,14 @@ class DuplicateService:
             viewer_is_admin=is_admin,
         )
 
+        if len(similar_rows) >= 2 and hasattr(ai_client, "rerank_candidates"):
+            reranked = await ai_client.rerank_candidates(
+                query=text,
+                documents=[f"{c.title}\n{c.description}" for c, _ in similar_rows],
+            )
+            if reranked:
+                similar_rows = [similar_rows[idx] for idx, _ in reranked if 0 <= idx < len(similar_rows)]
+
         matches: list[SimilarIdeaMatch] = []
         for candidate, score in similar_rows:
             classification = self.classify_similarity(score)
@@ -166,6 +174,20 @@ class DuplicateService:
                 limit=5,
                 min_similarity=settings.SIMILARITY_MEDIUM_THRESHOLD,
             )
+            if len(similar_rows) >= 2:
+                try:
+                    rerank_client = self._custom_ai_client or await OpenAIClientWrapper.for_session(self.session)
+                    if hasattr(rerank_client, "rerank_candidates"):
+                        reranked = await rerank_client.rerank_candidates(
+                            query=f"{idea.title}\n{idea.description}",
+                            documents=[f"{c.title}\n{c.description}" for c, _ in similar_rows],
+                        )
+                        if reranked:
+                            similar_rows = [
+                                similar_rows[idx] for idx, _ in reranked if 0 <= idx < len(similar_rows)
+                            ]
+                except ExternalServiceUnavailableError:
+                    pass
 
             for candidate, score in similar_rows:
                 classification = self.classify_similarity(score)
