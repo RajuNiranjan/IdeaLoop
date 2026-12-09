@@ -1,0 +1,71 @@
+name: IdeaLoop CI
+
+on:
+  push:
+    branches: [dev]
+  pull_request:
+    branches: [dev]
+
+jobs:
+  backend-ci:
+    name: Backend (FastAPI + Pytest + Docker)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: IdeaLoop_Server
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+          cache-dependency-path: IdeaLoop_Server/requirements.txt
+
+      - name: Install backend dependencies
+        run: pip install -r requirements.txt
+
+      - name: Run backend tests
+        run: pytest -v
+
+      - name: Verify Docker image build
+        run: docker build -t idealoop-api:ci .
+
+  frontend-ci:
+    name: Frontend (Next.js + TypeScript + Vitest)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: IdeaLoop_Client
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+          cache-dependency-path: IdeaLoop_Client/package-lock.json
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: TypeScript typecheck
+        run: npm run typecheck
+
+      - name: ESLint check
+        run: npm run lint
+
+      - name: Run Vitest suite
+        run: npm run test
+
+      - name: Build Next.js production bundle
+        env:
+          NEXT_PUBLIC_APP_NAME: IdeaLoop AI
+          NEXT_PUBLIC_API_BASE_URL: http://localhost:8000/api/v1
+          NEXT_PUBLIC_ENABLE_GOOGLE_LOGIN: "true"
+          NEXT_PUBLIC_ENABLE_MICROSOFT_LOGIN: "true"
+        run: npm run build

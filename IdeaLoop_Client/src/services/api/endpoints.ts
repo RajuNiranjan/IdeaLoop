@@ -1,0 +1,76 @@
+export const ENDPOINTS = {
+  AUTH: {
+    GOOGLE_LOGIN: "/auth/google/login",
+    GOOGLE_LINK: "/auth/google/link",
+    MICROSOFT_LOGIN: "/auth/microsoft/login",
+    MICROSOFT_LINK: "/auth/microsoft/link",
+    REFRESH: "/auth/refresh",
+    LOGOUT: "/auth/logout",
+    LOGOUT_ALL: "/auth/logout-all",
+    ME: "/auth/me",
+  },
+  USERS: {
+    ME: "/users/me",
+    LIST: "/users",
+    BY_ID: (id: string) => `/users/${id}`,
+    STATUS: (id: string) => `/users/${id}/status`,
+    ROLE: (id: string) => `/users/${id}/role`,
+    ACTIVITY: (id: string) => `/users/${id}/activity`,
+  },
+  IDEAS: {
+    LIST: "/ideas",
+    CREATE: "/ideas",
+    BY_ID: (id: string) => `/ideas/${id}`,
+    ASSIGN_REVIEWER: (id: string) => `/ideas/${id}/assign-reviewer`,
+  },
+  EVALUATIONS: {
+    TRIGGER: (ideaId: string) => `/ideas/${ideaId}/evaluate`,
+    LATEST: (ideaId: string) => `/ideas/${ideaId}/evaluation`,
+    HISTORY: (ideaId: string) => `/ideas/${ideaId}/evaluations`,
+    LIST_ALL: "/evaluations",
+  },
+  DUPLICATES: {
+    DETECT: (ideaId: string) => `/ideas/${ideaId}/duplicates`,
+    RELATIONSHIPS: (ideaId: string) => `/ideas/${ideaId}/relationships`,
+    DELETE_RELATIONSHIP: (ideaId: string, relId: string) =>
+      `/ideas/${ideaId}/relationships/${relId}`,
+    MERGE: (ideaId: string) => `/ideas/${ideaId}/merge`,
+  },
+  SUGGESTIONS: {
+    GENERATE: (ideaId: string) => `/ideas/${ideaId}/suggestions/generate`,
+    LIST: (ideaId: string) => `/ideas/${ideaId}/suggestions`,
+  },
+  REVIEWS: {
+    COMMENTS: (ideaId: string) => `/ideas/${ideaId}/comments`,
+    COMMENT_BY_ID: (commentId: string) => `/comments/${commentId}`,
+    REVIEWS: (ideaId: string) => `/ideas/${ideaId}/reviews`,
+    DECISION: (ideaId: string) => `/ideas/${ideaId}/decision`,
+    HISTORY: (ideaId: string) => `/ideas/${ideaId}/history`,
+  },
+  IMPLEMENTATIONS: {
+    LIST: "/implementations",
+    CREATE: "/implementations",
+    BY_ID: (projectId: string) => `/implementations/${projectId}`,
+    MILESTONES: (projectId: string) => `/implementations/${projectId}/milestones`,
+    MILESTONE_BY_ID: (milestoneId: string) => `/milestones/${milestoneId}`,
+    IMPACT: (projectId: string) => `/implementations/${projectId}/impact`,
+    IMPACT_BY_ID: (metricId: string) => `/impact/${metricId}`,
+  },
+  DASHBOARD: {
+    OVERVIEW: "/dashboard/overview",
+    DEPARTMENT_STATS: "/dashboard/department-stats",
+    STATUS_STATS: "/dashboard/idea-status-stats",
+    IMPACT: "/dashboard/impact",
+  },
+  NOTIFICATIONS: {
+    LIST: "/notifications",
+    MARK_READ: (id: string) => `/notifications/${id}/read`,
+    READ_ALL: "/notifications/read-all",
+  },
+  ADMIN: {
+    AUDIT_LOGS: "/admin/audit-logs",
+    CONFIGS: "/admin/configs",
+    CONFIG_BY_KEY: (key: string) => `/admin/configs/${key}`,
+    AI_CONFIG: "/admin/ai-config",
+  },
+} as const;

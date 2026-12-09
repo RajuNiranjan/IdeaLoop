@@ -1,0 +1,256 @@
+"use client";
+
+import { Suspense, useState } from "react";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { Eye, Pencil, PlusCircle, Search } from "lucide-react";
+
+import { DataTable, type DataColumn } from "@/components/common/data-table";
+import { ErrorState } from "@/components/common/error-state";
+import { PageHeader } from "@/components/common/page-header";
+import { IdeaStatusBadge } from "@/components/common/status-badge";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Select } from "@/components/ui/select";
+import { useCurrentUser } from "@/hooks/use-current-user";
+import { useIdeas } from "@/hooks/use-ideas";
+import { DEPARTMENTS, IDEA_STATUS_LABELS, USER_EDITABLE_STATUSES } from "@/lib/constants";
+import { formatDate } from "@/lib/utils";
+import type { IdeaListFilters, IdeaListItem, IdeaStatus } from "@/types/idea";
+
+function IdeasPageContent() {
+  const searchParams = useSearchParams();
+  const { user, role } = useCurrentUser();
+  const isAdmin = role === "ADMIN" || role === "SUPERADMIN";
+
+  const [filters, setFilters] = useState<IdeaListFilters>({
+    page: 1,
+    page_size: 10,
+    search: searchParams.get("search") ?? "",
+    status: "",
+    department: "",
+    sort_by: "created_at",
+    sort_order: "desc",
+    own_only: false,
+  });
+
+  const ideasQuery = useIdeas(filters);
+
+  const columns: DataColumn<IdeaListItem>[] = [
+    {
+      key: "code",
+      header: "Code",
+      render: (row) => (
+        <Link
+          href={`/ideas/${row.id}`}
+          className="font-mono text-xs font-semibold text-primary hover:underline"
+        >
+          {row.idea_code}
+        </Link>
+      ),
+    },
+    {
+      key: "title",
+      header: "Title",
+      render: (row) => (
+        <div className="max-w-xs">
+          <Link
+            href={`/ideas/${row.id}`}
+            className="font-medium text-foreground hover:text-primary line-clamp-1"
+          >
+            {row.title}
+          </Link>
+          <p className="text-xs text-muted-foreground">{row.department}</p>
+        </div>
+      ),
+    },
+    {
+      key: "submitter",
+      header: "Submitter",
+      render: (row) => (
+        <span className="text-xs text-muted-foreground">
+          {row.submitter?.full_name ?? "Employee"}
+        </span>
+      ),
+    },
+    {
+      key: "status",
+      header: "Status",
+      render: (row) => <IdeaStatusBadge status={row.status} />,
+    },
+    {
+      key: "score",
+      header: "AI Score",
+      render: (row) =>
+        row.latest_overall_score !== null ? (
+          <span className="font-semibold text-foreground">
+            {row.latest_overall_score.toFixed(1)}/100
+          </span>
+        ) : (
+          <span className="text-xs text-muted-foreground">Not evaluated</span>
+        ),
+    },
+    {
+      key: "submitted",
+      header: "Submitted",
+      render: (row) => (
+        <span className="text-xs text-muted-foreground">{formatDate(row.submitted_at)}</span>
+      ),
+    },
+    {
+      key: "actions",
+      header: "Actions",
+      className: "text-right",
+      render: (row) => {
+        const canEdit =
+          (isAdmin && row.status !== "COMPLETED") ||
+          (row.submitted_by === user?.id && USER_EDITABLE_STATUSES.has(row.status));
+
+        return (
+          <div className="flex items-center justify-end gap-1">
+            <Button variant="ghost" size="icon" asChild title="View details">
+              <Link href={`/ideas/${row.id}`}>
+                <Eye className="h-4 w-4" />
+              </Link>
+            </Button>
+            {canEdit ? (
+              <Button variant="ghost" size="icon" asChild title="Edit idea">
+                <Link href={`/ideas/${row.id}/edit`}>
+                  <Pencil className="h-4 w-4" />
+                </Link>
+              </Button>
+            ) : null}
+          </div>
+        );
+      },
+    },
+  ];
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title="Ideas Catalog"
+        description="Browse, search, evaluate, and track innovation proposals across departments."
+        breadcrumbs={[{ label: "Dashboard", href: "/dashboard" }, { label: "Ideas" }]}
+        actions={
+          <Button asChild>
+            <Link href="/ideas/new">
+              <PlusCircle className="h-4 w-4" />
+              Submit Idea
+            </Link>
+          </Button>
+        }
+      />
+
+      {/* Filter Bar */}
+      <div className="grid gap-3 rounded-xl border border-border bg-card p-4 sm:grid-cols-2 lg:grid-cols-5">
+        <div className="relative lg:col-span-2">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            placeholder="Search by title, description, or IDEA-001..."
+            value={filters.search ?? ""}
+            onChange={(e) =>
+              setFilters((prev) => ({ ...prev, page: 1, search: e.target.value }))
+            }
+            className="pl-9"
+          />
+        </div>
+
+        <Select
+          aria-label="Filter by status"
+          value={filters.status ?? ""}
+          onChange={(e) =>
+            setFilters((prev) => ({
+              ...prev,
+              page: 1,
+              status: e.target.value as IdeaStatus | "",
+            }))
+          }
+        >
+          <option value="">All Statuses</option>
+          {(Object.keys(IDEA_STATUS_LABELS) as IdeaStatus[]).map((statusKey) => (
+            <option key={statusKey} value={statusKey}>
+              {IDEA_STATUS_LABELS[statusKey]}
+            </option>
+          ))}
+        </Select>
+
+        <Select
+          aria-label="Filter by department"
+          value={filters.department ?? ""}
+          onChange={(e) =>
+            setFilters((prev) => ({ ...prev, page: 1, department: e.target.value }))
+          }
+        >
+          <option value="">All Departments</option>
+          {DEPARTMENTS.map((dept) => (
+            <option key={dept} value={dept}>
+              {dept}
+            </option>
+          ))}
+        </Select>
+
+        <div className="flex items-center gap-2">
+          <Select
+            aria-label="Sort ideas"
+            value={`${filters.sort_by}_${filters.sort_order}`}
+            onChange={(e) => {
+              const [sort_by, sort_order] = e.target.value.split("_") as [
+                "created_at" | "score",
+                "asc" | "desc",
+              ];
+              setFilters((prev) => ({ ...prev, page: 1, sort_by, sort_order }));
+            }}
+          >
+            <option value="created_at_desc">Newest First</option>
+            <option value="created_at_asc">Oldest First</option>
+            <option value="score_desc">Highest AI Score</option>
+            <option value="score_asc">Lowest AI Score</option>
+          </Select>
+          <Button
+            type="button"
+            variant={filters.own_only ? "default" : "outline"}
+            size="sm"
+            onClick={() =>
+              setFilters((prev) => ({ ...prev, page: 1, own_only: !prev.own_only }))
+            }
+          >
+            Mine
+          </Button>
+        </div>
+      </div>
+
+      {ideasQuery.isError ? (
+        <ErrorState
+          title="Failed to load ideas"
+          error={ideasQuery.error}
+          onRetry={() => ideasQuery.refetch()}
+        />
+      ) : (
+        <DataTable
+          columns={columns}
+          rows={ideasQuery.data?.data ?? []}
+          rowKey={(row) => row.id}
+          isLoading={ideasQuery.isLoading}
+          meta={ideasQuery.data?.meta}
+          onPageChange={(nextPage) => setFilters((prev) => ({ ...prev, page: nextPage }))}
+          emptyTitle="No matching ideas"
+          emptyDescription="Adjust your search or filters, or submit a new innovation idea."
+          emptyAction={
+            <Button asChild>
+              <Link href="/ideas/new">Submit Idea</Link>
+            </Button>
+          }
+        />
+      )}
+    </div>
+  );
+}
+
+export default function IdeasPage() {
+  return (
+    <Suspense fallback={<div className="p-6 text-sm text-muted-foreground">Loading ideas...</div>}>
+      <IdeasPageContent />
+    </Suspense>
+  );
+}

@@ -1,0 +1,239 @@
+"use client";
+
+import {
+  Area,
+  AreaChart,
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Cell,
+  Legend,
+  Pie,
+  PieChart,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
+
+import { EmptyState } from "@/components/common/empty-state";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { IDEA_STATUS_LABELS } from "@/lib/constants";
+import { formatDate } from "@/lib/utils";
+import type { DepartmentStat, ImpactDashboard, StatusStat } from "@/types/dashboard";
+import type { IdeaEvaluation } from "@/types/evaluation";
+import type { IdeaListItem } from "@/types/idea";
+
+const STATUS_COLORS = [
+  "#0284c7",
+  "#d97706",
+  "#ea580c",
+  "#059669",
+  "#64748b",
+  "#2563eb",
+  "#16a34a",
+  "#dc2626",
+];
+
+interface DashboardChartsProps {
+  statusStats: StatusStat[];
+  departmentStats: DepartmentStat[];
+  impactStats?: ImpactDashboard;
+  recentIdeas: IdeaListItem[];
+  evaluations: IdeaEvaluation[];
+}
+
+export function DashboardCharts({
+  statusStats,
+  departmentStats,
+  impactStats,
+  recentIdeas,
+  evaluations,
+}: DashboardChartsProps) {
+  const statusData = statusStats
+    .filter((s) => s.count > 0)
+    .map((s) => ({
+      name: IDEA_STATUS_LABELS[s.status],
+      count: s.count,
+    }));
+
+  const timelineMap = new Map<string, number>();
+  for (const idea of recentIdeas) {
+    const day = formatDate(idea.submitted_at, "MMM d");
+    timelineMap.set(day, (timelineMap.get(day) ?? 0) + 1);
+  }
+  const timelineData = Array.from(timelineMap.entries()).map(([date, submissions]) => ({
+    date,
+    submissions,
+  }));
+
+  const scoreBands = [
+    { band: "0-49", count: 0 },
+    { band: "50-69", count: 0 },
+    { band: "70-84", count: 0 },
+    { band: "85-100", count: 0 },
+  ];
+  for (const ev of evaluations) {
+    if (ev.overall_score < 50 && scoreBands[0]) scoreBands[0].count += 1;
+    else if (ev.overall_score < 70 && scoreBands[1]) scoreBands[1].count += 1;
+    else if (ev.overall_score < 85 && scoreBands[2]) scoreBands[2].count += 1;
+    else if (scoreBands[3]) scoreBands[3].count += 1;
+  }
+
+  const impactData = (impactStats?.by_unit ?? []).map((u) => ({
+    unit: u.unit,
+    Planned: u.total_planned,
+    Realised: u.total_realised,
+  }));
+
+  return (
+    <div className="grid gap-6 lg:grid-cols-2">
+      {/* 1. Ideas by Status */}
+      <Card>
+        <CardHeader>
+          <CardTitle>Ideas by Workflow Status</CardTitle>
+          <CardDescription>Distribution across review and delivery stages</CardDescription>
+        </CardHeader>
+        <CardContent className="h-72">
+          {statusData.length === 0 ? (
+            <EmptyState title="No status data" description="Submit ideas to view workflow breakdown." />
+          ) : (
+            <ResponsiveContainer width="100%" height="100%">
+              <PieChart>
+                <Pie
+                  data={statusData}
+                  dataKey="count"
+                  nameKey="name"
+                  cx="50%"
+                  cy="50%"
+                  innerRadius={55}
+                  outerRadius={90}
+                  paddingAngle={3}
+                >
+                  {statusData.map((_, idx) => (
+                    <Cell key={idx} fill={STATUS_COLORS[idx % STATUS_COLORS.length]} />
+                  ))}
+                </Pie>
+                <Tooltip />
+                <Legend />
+              </PieChart>
+            </ResponsiveContainer>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* 2. Department-wise Distribution */}
+      <Card>
+        <CardHeader>
+          <CardTitle>Department Distribution</CardTitle>
+          <CardDescription>Total vs approved ideas per department</CardDescription>
+        </CardHeader>
+        <CardContent className="h-72">
+          {departmentStats.length === 0 ? (
+            <EmptyState title="No department data" description="No ideas have been submitted yet." />
+          ) : (
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={departmentStats}>
+                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                <XAxis dataKey="department" tick={{ fontSize: 11 }} />
+                <YAxis allowDecimals={false} tick={{ fontSize: 11 }} />
+                <Tooltip />
+                <Legend />
+                <Bar dataKey="count" name="Total Ideas" fill="#2563eb" radius={[4, 4, 0, 0]} />
+                <Bar
+                  dataKey="approved_count"
+                  name="Approved"
+                  fill="#059669"
+                  radius={[4, 4, 0, 0]}
+                />
+              </BarChart>
+            </ResponsiveContainer>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* 3. Ideas Submitted Over Time */}
+      <Card>
+        <CardHeader>
+          <CardTitle>Submission Velocity</CardTitle>
+          <CardDescription>Recent ideas submitted over time</CardDescription>
+        </CardHeader>
+        <CardContent className="h-72">
+          {timelineData.length === 0 ? (
+            <EmptyState title="No timeline data" description="Submissions will appear here over time." />
+          ) : (
+            <ResponsiveContainer width="100%" height="100%">
+              <AreaChart data={timelineData}>
+                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                <XAxis dataKey="date" tick={{ fontSize: 11 }} />
+                <YAxis allowDecimals={false} tick={{ fontSize: 11 }} />
+                <Tooltip />
+                <Area
+                  type="monotone"
+                  dataKey="submissions"
+                  name="Ideas Submitted"
+                  stroke="#2563eb"
+                  fill="#dbeafe"
+                />
+              </AreaChart>
+            </ResponsiveContainer>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* 4. Planned vs Realised Business Impact */}
+      <Card>
+        <CardHeader>
+          <CardTitle>Planned vs Realised Business Impact</CardTitle>
+          <CardDescription>Aggregated metrics grouped by unit</CardDescription>
+        </CardHeader>
+        <CardContent className="h-72">
+          {impactData.length === 0 ? (
+            <EmptyState
+              title="No impact metrics yet"
+              description="Approved implementation projects can record planned and actual metrics."
+            />
+          ) : (
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={impactData}>
+                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                <XAxis dataKey="unit" tick={{ fontSize: 11 }} />
+                <YAxis tick={{ fontSize: 11 }} />
+                <Tooltip />
+                <Legend />
+                <Bar dataKey="Planned" fill="#6366f1" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="Realised" fill="#10b981" radius={[4, 4, 0, 0]} />
+              </BarChart>
+            </ResponsiveContainer>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* 5. Evaluation Score Distribution */}
+      <Card className="lg:col-span-2">
+        <CardHeader>
+          <CardTitle>AI Evaluation Score Distribution</CardTitle>
+          <CardDescription>Weighted overall scores out of 100 across evaluated ideas</CardDescription>
+        </CardHeader>
+        <CardContent className="h-64">
+          {evaluations.length === 0 ? (
+            <EmptyState
+              title="No AI evaluations yet"
+              description="Trigger an AI evaluation on any submitted idea to view score bands."
+            />
+          ) : (
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={scoreBands}>
+                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                <XAxis dataKey="band" tick={{ fontSize: 12 }} />
+                <YAxis allowDecimals={false} tick={{ fontSize: 12 }} />
+                <Tooltip />
+                <Bar dataKey="count" name="Evaluations" fill="#7c3aed" radius={[6, 6, 0, 0]} />
+              </BarChart>
+            </ResponsiveContainer>
+          )}
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
