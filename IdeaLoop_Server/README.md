@@ -10,8 +10,8 @@ InnovateX 2026 **IdeaLoop AI** is a modular monolithic FastAPI + PostgreSQL (wit
 - **Custom JWT & Rotating Refresh Tokens**: Short-lived JWT access tokens (`15 min` default) and opaque SHA-256 hashed refresh tokens (`7 days` default) with PostgreSQL row-level locking, automatic reuse detection, and family revocation.
 - **Centralized RBAC**: Strict `USER`, `ADMIN`, and `SUPERADMIN` roles with centralized permission constants, object-level ownership checks, and privilege escalation prevention.
 - **Idea Lifecycle Management**: Transaction-safe `IDEA-001` code generation, pagination, search, filtering, sorting, soft deletion, and workflow state transitions.
-- **AI-Powered Idea Evaluation**: Structured OpenAI evaluation across Feasibility, Business Impact, Cost & Effort, and Strategic Alignment with backend-computed weighted scoring (`0–100`), rationale, strengths, weaknesses, risks, missing info, and evaluation history.
-- **Semantic Duplicate & Overlap Detection**: OpenAI embeddings stored in PostgreSQL `pgvector` with HNSW cosine similarity search, configurable similarity thresholds, LLM overlap explanations, relationship linking, and non-destructive merge workflows.
+- **AI-Powered Idea Evaluation**: Structured multi-provider AI evaluation across Feasibility, Business Impact, Cost & Effort, and Strategic Alignment with backend-computed weighted scoring (`0–100`), rationale, strengths, weaknesses, risks, missing info, and evaluation history.
+- **Semantic Duplicate & Overlap Detection**: Pre-submission and post-submission vector embeddings stored in PostgreSQL `pgvector` with HNSW cosine similarity search, candidate reranking, configurable similarity thresholds, LLM overlap explanations, relationship linking, and non-destructive merge workflows.
 - **AI Improvement Suggestions**: Actionable MVP recommendations, scope reduction ideas, technical improvements, risks, edge cases, missing requirements, and success metrics stored with history.
 - **Reviews, Comments & Decision Workflow**: Validated state machine (`SUBMITTED` -> `UNDER_REVIEW` -> `NEEDS_REVISION` / `APPROVED` / `PARKED` / `REJECTED` -> `IN_IMPLEMENTATION` -> `COMPLETED`) with mandatory audit trail and status history.
 - **Implementation & Business Impact Tracking**: Approved ideas enter implementation projects with milestone progress calculation and separated baseline/planned vs realised impact metrics.
@@ -157,9 +157,15 @@ docker compose exec api python -m scripts.create_superadmin
 - **Google Cloud Console**: Create OAuth 2.0 Web Client, add `GOOGLE_REDIRECT_URI` (default `http://localhost:8000/api/v1/auth/google/callback`), and set `GOOGLE_CLIENT_ID` & `GOOGLE_CLIENT_SECRET`.
 - **Microsoft Entra ID**: Register an App in Azure Portal, add `MICROSOFT_REDIRECT_URI` (default `http://localhost:8000/api/v1/auth/microsoft/callback`), and set `MICROSOFT_CLIENT_ID`, `MICROSOFT_CLIENT_SECRET`, & `MICROSOFT_TENANT_ID`.
 
-### Configuring OpenAI Later
+### Configuring AI Providers Later
 
-Set `OPENAI_API_KEY`, `OPENAI_MODEL` (default `gpt-4o-mini`), and `OPENAI_EMBEDDING_MODEL` (default `text-embedding-3-small`) in `.env`.
+IdeaLoop supports multi-provider AI orchestration (`app/ai/orchestrator.py`). Configure at least one provider in `.env`:
+
+- **OpenAI**: `OPENAI_API_KEY`, `OPENAI_MODEL` (default `gpt-4o-mini`), `OPENAI_EMBEDDING_MODEL` (default `text-embedding-3-small`)
+- **NVIDIA NIM**: `NVIDIA_ULTRA_API_KEY` (`nvidia/nemotron-3-ultra-550b-a55b`), `NVIDIA_LIGHTNING_API_KEY` (`nvidia/nemotron-3.5-lightning-30b-a3b`), `NVIDIA_EMBED_API_KEY` (`nvidia/nemotron-3.5-embed-1b`), `NVIDIA_RERANK_API_KEY` (`nvidia/nemotron-3.5-rerank-8b`)
+- **Google Gemini**: `GEMINI_API_KEY`, `GEMINI_MODEL` (default `gemini-2.5-flash`), `GEMINI_EMBEDDING_MODEL` (default `gemini-embedding-001`)
+- **Anthropic Claude**: `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL` (default `claude-3-5-sonnet-latest`)
+- **xAI Grok**: `XAI_API_KEY`, `XAI_MODEL` (default `grok-2-latest`)
 
 ---
 
@@ -171,7 +177,7 @@ Set `OPENAI_API_KEY`, `OPENAI_MODEL` (default `gpt-4o-mini`), and `OPENAI_EMBEDD
 | **Users** | `GET /users/me`, `PUT /users/me`, `GET /users`, `GET /users/{id}`, `PATCH /users/{id}/status`, `PATCH /users/{id}/role`, `GET /users/{id}/activity` |
 | **Ideas** | `POST /ideas`, `GET /ideas`, `GET /ideas/{id}`, `PUT /ideas/{id}`, `DELETE /ideas/{id}`, `POST /ideas/{id}/assign-reviewer` |
 | **AI Evaluation** | `POST /ideas/{id}/evaluate`, `GET /ideas/{id}/evaluation`, `GET /ideas/{id}/evaluations`, `GET /evaluations` |
-| **Duplicates** | `GET /ideas/{id}/duplicates`, `POST /ideas/{id}/relationships`, `DELETE /ideas/{id}/relationships/{rel_id}`, `POST /ideas/{id}/merge` |
+| **Duplicates** | `POST /ideas/check-duplicates`, `GET /ideas/{id}/duplicates`, `POST /ideas/{id}/relationships`, `DELETE /ideas/{id}/relationships/{rel_id}`, `POST /ideas/{id}/merge` |
 | **Suggestions** | `POST /ideas/{id}/suggestions/generate`, `GET /ideas/{id}/suggestions` |
 | **Comments & Reviews** | `POST/GET /ideas/{id}/comments`, `PUT/DELETE /comments/{id}`, `POST/GET /ideas/{id}/reviews` |
 | **Workflow** | `POST /ideas/{id}/decision`, `GET /ideas/{id}/history` |

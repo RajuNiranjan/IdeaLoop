@@ -69,3 +69,18 @@ npm run build       # Production Next.js build
 3. `/auth/callback` triggers `POST /api/v1/auth/refresh` (with `withCredentials: true`), storing the short-lived access token **in memory only** (never in `localStorage` or Redux).
 4. Axios response interceptors coordinate concurrent `401` responses into a single refresh attempt with no infinite loops.
 5. `ProtectedRoute`, `RoleGuard`, and `PermissionGuard` enforce UI access based on `USER`, `ADMIN`, and `SUPERADMIN` permissions while the backend remains authoritative.
+
+---
+
+## 6. Key Pages & Modules (`src/app`)
+
+| Route | Module |
+| :--- | :--- |
+| `/login`, `/auth/callback` | Google & Microsoft SSO login and OAuth callback handling |
+| `/dashboard` | Role-scoped KPIs, workflow status, department stats, AI score bands, and Planned vs. Realised impact charts |
+| `/ideas/new`, `/ideas/drafts`, `/ideas/[id]/edit` | Idea CRUD, draft management, and pre-submission duplicate check |
+| `/ideas/[id]` | Tabbed workspace: **AI Evaluation** (radar + rationales), **Duplicates & Links** (merge/link), **Suggestions** (MVP, risks, metrics), **Reviews & Workflow** (comments, formal reviews, status decisions) |
+| `/evaluations`, `/evaluations/[id]` | Ranked AI evaluation history and breakdown |
+| `/reviews` | Reviewer and committee feedback queue |
+| `/implementations`, `/implementations/[id]` | Implementation owner assignment, milestone progress tracking, and Baseline vs. Planned vs. Realised impact metrics |
+| `/notifications`, `/profile`, `/users`, `/admin` | In-app notifications, user profile, RBAC user management, and admin/AI config |
