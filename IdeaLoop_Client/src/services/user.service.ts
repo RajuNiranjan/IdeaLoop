@@ -3,8 +3,14 @@ import { ENDPOINTS } from "@/services/api/endpoints";
 import type { APIResponse, PaginationQuery } from "@/types/api";
 import type {
   AIConfigUpdateRequest,
+  AIExecutionLogsOverview,
+  AIProvidersOverview,
+  AIProvidersUpdateRequest,
+  AIWorkflowRunItem,
   AppConfigItem,
   AuditLogEntry,
+  SSOConfigResponse,
+  SSOConfigUpdateRequest,
   UserActivity,
   UserListFilters,
   UserProfile,
@@ -98,5 +104,47 @@ export const userService = {
       payload
     );
     return res.data;
+  },
+
+  async getAIProviders(): Promise<AIProvidersOverview> {
+    const res = await api.get<AIProvidersOverview>(ENDPOINTS.ADMIN.AI_PROVIDERS);
+    return res.data;
+  },
+
+  async updateAIProviders(payload: AIProvidersUpdateRequest): Promise<AIProvidersOverview> {
+    const res = await api.put<AIProvidersOverview, AIProvidersUpdateRequest>(
+      ENDPOINTS.ADMIN.AI_PROVIDERS,
+      payload
+    );
+    return res.data;
+  },
+
+  async getSSOConfig(): Promise<SSOConfigResponse> {
+    const res = await api.get<SSOConfigResponse>(ENDPOINTS.ADMIN.SSO_CONFIG);
+    return res.data;
+  },
+
+  async updateSSOConfig(payload: SSOConfigUpdateRequest): Promise<SSOConfigResponse> {
+    const res = await api.put<SSOConfigResponse, SSOConfigUpdateRequest>(
+      ENDPOINTS.ADMIN.SSO_CONFIG,
+      payload
+    );
+    return res.data;
+  },
+
+  async getAIWorkflows(
+    params: PaginationQuery = {}
+  ): Promise<APIResponse<AIWorkflowRunItem[]>> {
+    return api.get<AIWorkflowRunItem[]>(ENDPOINTS.ADMIN.AI_WORKFLOWS, {
+      params: cleanQueryParams(params),
+    });
+  },
+
+  async getAILogs(
+    params: PaginationQuery & { provider?: string } = {}
+  ): Promise<APIResponse<AIExecutionLogsOverview>> {
+    return api.get<AIExecutionLogsOverview>(ENDPOINTS.ADMIN.AI_LOGS, {
+      params: cleanQueryParams(params),
+    });
   },
 };

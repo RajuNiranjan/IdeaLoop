@@ -3,8 +3,14 @@ import { api, httpClient } from "@/services/api/client";
 import { ENDPOINTS } from "@/services/api/endpoints";
 import { clearAccessToken, coordinateTokenRefresh, setAccessToken } from "@/services/api/interceptors";
 import type { AuthUser, OAuthLoginInit, OAuthProvider, TokenResponse } from "@/types/auth";
+import type { SSOConfigResponse } from "@/types/user";
 
 export const authService = {
+  async getSSOProviders(): Promise<SSOConfigResponse> {
+    const res = await api.get<SSOConfigResponse>(ENDPOINTS.AUTH.PROVIDERS);
+    return res.data;
+  },
+
   getOAuthLoginUrl(provider: OAuthProvider, callbackOrigin?: string): string {
     const endpoint =
       provider === "google" ? ENDPOINTS.AUTH.GOOGLE_LOGIN : ENDPOINTS.AUTH.MICROSOFT_LOGIN;

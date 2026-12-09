@@ -1,5 +1,6 @@
 export const ENDPOINTS = {
   AUTH: {
+    PROVIDERS: "/auth/providers",
     GOOGLE_LOGIN: "/auth/google/login",
     GOOGLE_LINK: "/auth/google/link",
     MICROSOFT_LOGIN: "/auth/microsoft/login",
@@ -21,6 +22,7 @@ export const ENDPOINTS = {
     LIST: "/ideas",
     CREATE: "/ideas",
     BY_ID: (id: string) => `/ideas/${id}`,
+    SUBMIT: (id: string) => `/ideas/${id}/submit`,
     ASSIGN_REVIEWER: (id: string) => `/ideas/${id}/assign-reviewer`,
   },
   EVALUATIONS: {
@@ -30,6 +32,7 @@ export const ENDPOINTS = {
     LIST_ALL: "/evaluations",
   },
   DUPLICATES: {
+    CHECK_PRE_SUBMIT: "/ideas/check-duplicates",
     DETECT: (ideaId: string) => `/ideas/${ideaId}/duplicates`,
     RELATIONSHIPS: (ideaId: string) => `/ideas/${ideaId}/relationships`,
     DELETE_RELATIONSHIP: (ideaId: string, relId: string) =>
@@ -72,5 +75,9 @@ export const ENDPOINTS = {
     CONFIGS: "/admin/configs",
     CONFIG_BY_KEY: (key: string) => `/admin/configs/${key}`,
     AI_CONFIG: "/admin/ai-config",
+    AI_PROVIDERS: "/admin/ai-providers",
+    SSO_CONFIG: "/admin/sso-config",
+    AI_WORKFLOWS: "/admin/ai-workflows",
+    AI_LOGS: "/admin/ai-logs",
   },
 } as const;

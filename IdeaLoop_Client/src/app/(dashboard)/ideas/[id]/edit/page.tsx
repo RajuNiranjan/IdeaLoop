@@ -34,8 +34,7 @@ export default function EditIdeaPage() {
   const idea = ideaQuery.data;
   const isAdmin = role === "ADMIN" || role === "SUPERADMIN";
   const canEdit =
-    (isAdmin && idea.status !== "COMPLETED") ||
-    (idea.submitted_by === user?.id && USER_EDITABLE_STATUSES.has(idea.status));
+    idea.submitted_by === user?.id && USER_EDITABLE_STATUSES.has(idea.status);
 
   if (!canEdit) {
     return (
@@ -48,7 +47,7 @@ export default function EditIdeaPage() {
 
   const handleSubmit = async (values: IdeaFormValues) => {
     await updateIdea.mutateAsync(values);
-    router.push(`/ideas/${ideaId}`);
+    router.push(idea.status === "DRAFT" ? "/ideas/drafts" : "/ideas");
   };
 
   return (

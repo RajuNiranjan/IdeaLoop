@@ -5,9 +5,21 @@ import type {
   DuplicateDetectionResult,
   IdeaRelationship,
   MergeIdeaRequest,
+  PreSubmitDuplicateCheckRequest,
+  PreSubmitDuplicateCheckResponse,
 } from "@/types/duplicate";
 
 export const duplicateService = {
+  async checkPreSubmitDuplicates(
+    payload: PreSubmitDuplicateCheckRequest
+  ): Promise<PreSubmitDuplicateCheckResponse> {
+    const res = await api.post<
+      PreSubmitDuplicateCheckResponse,
+      PreSubmitDuplicateCheckRequest
+    >(ENDPOINTS.DUPLICATES.CHECK_PRE_SUBMIT, payload);
+    return res.data;
+  },
+
   async getDuplicates(ideaId: string, refresh = true): Promise<DuplicateDetectionResult> {
     const res = await api.get<DuplicateDetectionResult>(ENDPOINTS.DUPLICATES.DETECT(ideaId), {
       params: { refresh },

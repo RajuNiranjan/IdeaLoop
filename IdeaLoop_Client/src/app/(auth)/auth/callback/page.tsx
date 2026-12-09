@@ -41,7 +41,7 @@ function CallbackHandler() {
           throw new Error("Could not establish an authenticated session with the backend.");
         }
         dispatch(setAuthenticatedUser(refreshed.user));
-        router.replace("/dashboard");
+        router.replace(refreshed.user.role === "SUPERADMIN" ? "/admin" : "/dashboard");
       } catch (err) {
         dispatch(clearAuthenticatedUser("Callback exchange failed"));
         setError(getErrorMessage(err));

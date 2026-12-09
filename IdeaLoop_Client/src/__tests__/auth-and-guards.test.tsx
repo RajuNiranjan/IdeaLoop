@@ -1,5 +1,6 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import { render, screen } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Provider } from "react-redux";
 
 import { PermissionGuard, ProtectedRoute, RoleGuard } from "@/components/auth/guards";
@@ -51,11 +52,16 @@ describe("Login, ProtectedRoute, and RBAC navigation", () => {
   it("renders Google and Microsoft OAuth login buttons without email/password inputs", () => {
     const store = makeStore();
     store.dispatch(clearAuthenticatedUser(null));
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
 
     render(
-      <Provider store={store}>
-        <LoginPage />
-      </Provider>
+      <QueryClientProvider client={queryClient}>
+        <Provider store={store}>
+          <LoginPage />
+        </Provider>
+      </QueryClientProvider>
     );
 
     expect(screen.getByRole("button", { name: /continue with google/i })).toBeInTheDocument();
@@ -90,9 +96,10 @@ describe("Login, ProtectedRoute, and RBAC navigation", () => {
     );
 
     expect(screen.getByText("Dashboard")).toBeInTheDocument();
-    expect(screen.getByText("Ideas")).toBeInTheDocument();
+    expect(screen.getByText("Drafts")).toBeInTheDocument();
+    expect(screen.getByText("Submitted Ideas")).toBeInTheDocument();
     expect(screen.queryByText("Reviews")).not.toBeInTheDocument();
-    expect(screen.queryByText("Administration")).not.toBeInTheDocument();
+    expect(screen.queryByText("Super Admin")).not.toBeInTheDocument();
   });
 
   it("enforces RoleGuard and PermissionGuard accurately", () => {

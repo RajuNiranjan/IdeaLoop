@@ -1,12 +1,13 @@
 """Idea management schemas."""
 
 from datetime import datetime
+from typing import Any
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.schemas.user import UserSummary
-from app.utils.enums import IdeaStatus
+from app.utils.enums import AIWorkflowStatus, IdeaStatus
 from app.utils.validators import normalize_whitespace
 
 
@@ -15,6 +16,7 @@ class IdeaCreate(BaseModel):
     description: str = Field(..., min_length=20, max_length=10000)
     department: str = Field(..., min_length=2, max_length=120)
     expected_impact: str = Field(..., min_length=10, max_length=5000)
+    is_draft: bool = Field(default=False)
 
     @field_validator("title", "department")
     @classmethod
@@ -56,6 +58,23 @@ class IdeaAssignReviewerRequest(BaseModel):
     reviewer_id: UUID
 
 
+class AIWorkflowRunSummary(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    status: AIWorkflowStatus
+    trigger_type: str
+    orchestration_strategy: str
+    steps_completed: list[str]
+    steps_failed: dict[str, str]
+    providers_used: list[str]
+    results_summary: dict[str, Any] | None = None
+    error_message: str | None = None
+    started_at: datetime | None = None
+    completed_at: datetime | None = None
+    created_at: datetime
+
+
 class IdeaResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -69,12 +88,15 @@ class IdeaResponse(BaseModel):
     assigned_reviewer_id: UUID | None
     status: IdeaStatus
     latest_overall_score: float | None
+    is_shared: bool = False
     is_deleted: bool
-    submitted_at: datetime
+    submitted_at: datetime | None = None
     created_at: datetime
     updated_at: datetime
     submitter: UserSummary | None = None
     assigned_reviewer: UserSummary | None = None
+    ai_processing_status: AIWorkflowStatus | None = None
+    latest_workflow_run: AIWorkflowRunSummary | None = None
 
 
 class IdeaListItem(BaseModel):
@@ -88,7 +110,9 @@ class IdeaListItem(BaseModel):
     assigned_reviewer_id: UUID | None
     status: IdeaStatus
     latest_overall_score: float | None
-    submitted_at: datetime
+    is_shared: bool = False
+    submitted_at: datetime | None = None
     created_at: datetime
     updated_at: datetime
     submitter: UserSummary | None = None
+    ai_processing_status: AIWorkflowStatus | None = None

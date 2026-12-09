@@ -23,10 +23,17 @@ class DashboardService:
 
     @staticmethod
     def _idea_visibility_filter(actor: User):
-        base = Idea.is_deleted.is_(False)
-        if actor.role in {Role.ADMIN, Role.SUPERADMIN}:
+        base = Idea.is_deleted.is_(False) & (Idea.status != IdeaStatus.DRAFT)
+        if actor.role == Role.SUPERADMIN:
             return base
-        return base & or_(Idea.submitted_by == actor.id, Idea.status != IdeaStatus.REJECTED)
+        if actor.role == Role.ADMIN:
+            return base & or_(
+                Idea.submitted_by == actor.id,
+                Idea.assigned_reviewer_id == actor.id,
+                Idea.is_shared.is_(True),
+            )
+        # Regular users see only their own individual submitted ideas on their dashboard
+        return base & (Idea.submitted_by == actor.id)
 
     async def get_overview(self, actor: User) -> DashboardOverviewResponse:
         vis_filter = self._idea_visibility_filter(actor)
@@ -54,24 +61,50 @@ class DashboardService:
         ever_approved = approved + in_impl + completed
         approval_rate = round((ever_approved / total) * 100.0, 2) if total > 0 else 0.0
 
+        visible_idea_ids = select(Idea.id).where(vis_filter)
+        visible_project_ids = select(ImplementationProject.id).where(
+            ImplementationProject.idea_id.in_(visible_idea_ids)
+        )
+
         projects_count = int(
-            (await self.session.execute(select(func.count()).select_from(ImplementationProject))).scalar_one()
+            (
+                await self.session.execute(
+                    select(func.count())
+                    .select_from(ImplementationProject)
+                    .where(ImplementationProject.idea_id.in_(visible_idea_ids))
+                )
+            ).scalar_one()
         )
         planned_metrics = int(
-            (await self.session.execute(select(func.count()).select_from(ImpactMetric))).scalar_one()
+            (
+                await self.session.execute(
+                    select(func.count())
+                    .select_from(ImpactMetric)
+                    .where(ImpactMetric.project_id.in_(visible_project_ids))
+                )
+            ).scalar_one()
         )
         realised_metrics = int(
             (
                 await self.session.execute(
                     select(func.count())
                     .select_from(ImpactMetric)
-                    .where(ImpactMetric.actual_value.is_not(None))
+                    .where(
+                        ImpactMetric.project_id.in_(visible_project_ids),
+                        ImpactMetric.actual_value.is_not(None),
+                    )
                 )
             ).scalar_one()
         )
 
+        scope = (
+            "organization"
+            if actor.role == Role.SUPERADMIN
+            else ("assigned_and_owned" if actor.role == Role.ADMIN else "personal")
+        )
+
         return DashboardOverviewResponse(
-            scope="organization" if actor.role in {Role.ADMIN, Role.SUPERADMIN} else "permitted",
+            scope=scope,
             total_ideas=total,
             submitted_ideas=int(row.submitted or 0),
             under_review_ideas=int(row.under_review or 0),
@@ -140,13 +173,27 @@ class DashboardService:
             for status in IdeaStatus
         ]
 
-    async def get_impact_stats(self) -> ImpactDashboardResponse:
-        proj_stmt = select(
-            func.count(ImplementationProject.id).label("total"),
-            func.sum(case((ImplementationProject.status == ProjectStatus.COMPLETED, 1), else_=0)).label("completed"),
-            func.sum(case((ImplementationProject.status == ProjectStatus.IN_PROGRESS, 1), else_=0)).label("in_progress"),
-            func.avg(ImplementationProject.progress_percentage).label("avg_progress"),
-        )
+    async def get_impact_stats(self, actor: User | None = None) -> ImpactDashboardResponse:
+        if actor is not None:
+            vis_filter = self._idea_visibility_filter(actor)
+            visible_idea_ids = select(Idea.id).where(vis_filter)
+            visible_project_ids = select(ImplementationProject.id).where(
+                ImplementationProject.idea_id.in_(visible_idea_ids)
+            )
+            proj_stmt = select(
+                func.count(ImplementationProject.id).label("total"),
+                func.sum(case((ImplementationProject.status == ProjectStatus.COMPLETED, 1), else_=0)).label("completed"),
+                func.sum(case((ImplementationProject.status == ProjectStatus.IN_PROGRESS, 1), else_=0)).label("in_progress"),
+                func.avg(ImplementationProject.progress_percentage).label("avg_progress"),
+            ).where(ImplementationProject.idea_id.in_(visible_idea_ids))
+        else:
+            visible_project_ids = None
+            proj_stmt = select(
+                func.count(ImplementationProject.id).label("total"),
+                func.sum(case((ImplementationProject.status == ProjectStatus.COMPLETED, 1), else_=0)).label("completed"),
+                func.sum(case((ImplementationProject.status == ProjectStatus.IN_PROGRESS, 1), else_=0)).label("in_progress"),
+                func.avg(ImplementationProject.progress_percentage).label("avg_progress"),
+            )
         proj_row = (await self.session.execute(proj_stmt)).one()
 
         unit_stmt = (
@@ -161,6 +208,8 @@ class DashboardService:
             .group_by(ImpactMetric.unit)
             .order_by(ImpactMetric.unit.asc())
         )
+        if visible_project_ids is not None:
+            unit_stmt = unit_stmt.where(ImpactMetric.project_id.in_(visible_project_ids))
         unit_rows = (await self.session.execute(unit_stmt)).all()
 
         total_metrics = 0

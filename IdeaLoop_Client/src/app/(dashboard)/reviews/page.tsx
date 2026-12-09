@@ -16,24 +16,30 @@ import { PERMISSIONS } from "@/lib/permissions";
 import { formatDate } from "@/lib/utils";
 import type { IdeaListItem, IdeaStatus } from "@/types/idea";
 
-const QUEUE_TABS: Array<{ label: string; status: IdeaStatus }> = [
+type QueueStatusFilter = IdeaStatus | "ALL";
+
+const QUEUE_TABS: Array<{ label: string; status: QueueStatusFilter }> = [
+  { label: "All", status: "ALL" },
   { label: "Pending Review", status: "SUBMITTED" },
   { label: "Under Review", status: "UNDER_REVIEW" },
   { label: "Needs Revision", status: "NEEDS_REVISION" },
   { label: "Approved", status: "APPROVED" },
   { label: "Parked", status: "PARKED" },
+  { label: "In Implementation", status: "IN_IMPLEMENTATION" },
+  { label: "Completed", status: "COMPLETED" },
+  { label: "Rejected", status: "REJECTED" },
 ];
 
 export default function ReviewsQueuePage() {
-  const [selectedStatus, setSelectedStatus] = useState<IdeaStatus>("SUBMITTED");
+  const [selectedStatus, setSelectedStatus] = useState<QueueStatusFilter>("ALL");
   const [page, setPage] = useState(1);
 
   const queueQuery = useIdeas({
     page,
     page_size: 15,
-    status: selectedStatus,
+    status: selectedStatus === "ALL" ? "" : selectedStatus,
     sort_by: "created_at",
-    sort_order: "asc",
+    sort_order: "desc",
   });
 
   const columns: DataColumn<IdeaListItem>[] = [
@@ -113,11 +119,11 @@ export default function ReviewsQueuePage() {
         <Tabs
           value={selectedStatus}
           onValueChange={(val) => {
-            setSelectedStatus(val as IdeaStatus);
+            setSelectedStatus(val as QueueStatusFilter);
             setPage(1);
           }}
         >
-          <TabsList>
+          <TabsList className="flex-wrap h-auto">
             {QUEUE_TABS.map((tab) => (
               <TabsTrigger key={tab.status} value={tab.status}>
                 {tab.label}
@@ -140,7 +146,11 @@ export default function ReviewsQueuePage() {
             isLoading={queueQuery.isLoading}
             meta={queueQuery.data?.meta}
             onPageChange={setPage}
-            emptyTitle={`No ideas in '${selectedStatus}'`}
+            emptyTitle={
+              selectedStatus === "ALL"
+                ? "No submitted ideas found"
+                : `No ideas in '${selectedStatus}'`
+            }
             emptyDescription="Select another queue tab to review other submissions."
           />
         )}

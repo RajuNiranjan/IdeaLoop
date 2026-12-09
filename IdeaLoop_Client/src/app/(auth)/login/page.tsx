@@ -2,12 +2,14 @@
 
 import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import { useQuery } from "@tanstack/react-query";
 import { AlertCircle, CheckCircle2, Lock, Sparkles } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { appConfig } from "@/config/app.config";
 import { useAuth } from "@/hooks/use-auth";
+import { authService } from "@/services/auth.service";
 
 const ERROR_MESSAGES: Record<string, string> = {
   session_expired: "Your session has expired. Please sign in again.",
@@ -16,21 +18,35 @@ const ERROR_MESSAGES: Record<string, string> = {
 };
 
 function LoginContent() {
-  const { isAuthenticated, isInitializing, loginWithGoogle, loginWithMicrosoft } = useAuth();
+  const { user, isAuthenticated, isInitializing, loginWithGoogle, loginWithMicrosoft } = useAuth();
   const router = useRouter();
   const searchParams = useSearchParams();
   const [redirectingProvider, setRedirectingProvider] = useState<"google" | "microsoft" | null>(null);
 
+  const ssoProvidersQuery = useQuery({
+    queryKey: ["auth", "sso-providers"],
+    queryFn: () => authService.getSSOProviders(),
+    retry: 1,
+    staleTime: 30_000,
+  });
+
+  const googleEnabled = ssoProvidersQuery.data
+    ? ssoProvidersQuery.data.google_enabled && appConfig.enableGoogleLogin
+    : appConfig.enableGoogleLogin;
+  const microsoftEnabled = ssoProvidersQuery.data
+    ? ssoProvidersQuery.data.microsoft_enabled && appConfig.enableMicrosoftLogin
+    : appConfig.enableMicrosoftLogin;
+
   const errorKey = searchParams.get("error");
   const errorMessage = errorKey
-    ? ERROR_MESSAGES[errorKey] ?? "Authentication failed. Please try again."
+    ? ERROR_MESSAGES[errorKey] ?? errorKey
     : null;
 
   useEffect(() => {
     if (!isInitializing && isAuthenticated) {
-      router.replace("/dashboard");
+      router.replace(user?.role === "SUPERADMIN" ? "/admin" : "/dashboard");
     }
-  }, [isAuthenticated, isInitializing, router]);
+  }, [isAuthenticated, isInitializing, router, user?.role]);
 
   const handleGoogleLogin = () => {
     setRedirectingProvider("google");
@@ -76,7 +92,7 @@ function LoginContent() {
             ) : null}
 
             <div className="space-y-3">
-              {appConfig.enableGoogleLogin ? (
+              {googleEnabled ? (
                 <Button
                   type="button"
                   variant="outline"
@@ -108,7 +124,7 @@ function LoginContent() {
                 </Button>
               ) : null}
 
-              {appConfig.enableMicrosoftLogin ? (
+              {microsoftEnabled ? (
                 <Button
                   type="button"
                   variant="outline"
@@ -126,6 +142,15 @@ function LoginContent() {
                   </svg>
                   Continue with Microsoft
                 </Button>
+              ) : null}
+
+              {!googleEnabled && !microsoftEnabled && !ssoProvidersQuery.isLoading ? (
+                <div
+                  role="alert"
+                  className="rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-3 text-center text-sm text-amber-800"
+                >
+                  All SSO providers are currently disabled by your Super Admin.
+                </div>
               ) : null}
             </div>
 

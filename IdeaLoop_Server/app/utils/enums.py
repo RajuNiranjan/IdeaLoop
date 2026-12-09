@@ -15,6 +15,7 @@ class OAuthProvider(StrEnum):
 
 
 class IdeaStatus(StrEnum):
+    DRAFT = "DRAFT"
     SUBMITTED = "SUBMITTED"
     UNDER_REVIEW = "UNDER_REVIEW"
     NEEDS_REVISION = "NEEDS_REVISION"
@@ -23,6 +24,22 @@ class IdeaStatus(StrEnum):
     IN_IMPLEMENTATION = "IN_IMPLEMENTATION"
     COMPLETED = "COMPLETED"
     REJECTED = "REJECTED"
+
+
+class AIWorkflowStatus(StrEnum):
+    NOT_STARTED = "NOT_STARTED"
+    PENDING = "PENDING"
+    RUNNING = "RUNNING"
+    COMPLETED = "COMPLETED"
+    PARTIAL = "PARTIAL"
+    FAILED = "FAILED"
+
+
+class AIProviderId(StrEnum):
+    OPENAI = "openai"
+    ANTHROPIC = "anthropic"
+    GEMINI = "gemini"
+    GROK = "grok"
 
 
 class RelationshipType(StrEnum):
@@ -80,6 +97,7 @@ class AuditAction(StrEnum):
     OAUTH_ACCOUNT_LINKED = "OAUTH_ACCOUNT_LINKED"
     TOKEN_REUSE_DETECTED = "TOKEN_REUSE_DETECTED"
     IDEA_CREATED = "IDEA_CREATED"
+    IDEA_SUBMITTED = "IDEA_SUBMITTED"
     IDEA_UPDATED = "IDEA_UPDATED"
     IDEA_DELETED = "IDEA_DELETED"
     IDEA_REVIEWER_ASSIGNED = "IDEA_REVIEWER_ASSIGNED"

@@ -12,15 +12,20 @@ export default function NewIdeaPage() {
   const createIdea = useCreateIdea();
 
   const handleSubmit = async (values: IdeaFormValues) => {
-    const created = await createIdea.mutateAsync(values);
-    router.push(`/ideas/${created.id}`);
+    await createIdea.mutateAsync({ ...values, is_draft: false });
+    router.push("/ideas");
+  };
+
+  const handleSaveDraft = async (values: IdeaFormValues) => {
+    await createIdea.mutateAsync({ ...values, is_draft: true });
+    router.push("/ideas/drafts");
   };
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
       <PageHeader
         title="Submit New Innovation Idea"
-        description="Share an idea to improve engineering productivity, operations, security, or workplace experience."
+        description="Save your idea as a private draft to refine later, or submit it directly for AI processing and review."
         breadcrumbs={[
           { label: "Dashboard", href: "/dashboard" },
           { label: "Ideas", href: "/ideas" },
@@ -32,6 +37,7 @@ export default function NewIdeaPage() {
         mode="create"
         isSubmitting={createIdea.isPending}
         onSubmit={handleSubmit}
+        onSaveDraft={handleSaveDraft}
         onCancel={() => router.back()}
       />
     </div>

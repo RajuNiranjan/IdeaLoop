@@ -7,6 +7,7 @@ import {
   ChevronLeft,
   ChevronRight,
   ClipboardCheck,
+  FileEdit,
   LayoutDashboard,
   Lightbulb,
   PlusCircle,
@@ -29,6 +30,7 @@ import { setMobileNavOpen, toggleSidebar } from "@/store/slices/ui.slice";
 const ICON_MAP: Record<NavItemConfig["iconName"], React.ComponentType<{ className?: string }>> = {
   LayoutDashboard,
   Lightbulb,
+  FileEdit,
   PlusCircle,
   Sparkles,
   ClipboardCheck,
@@ -55,7 +57,10 @@ export function Sidebar() {
         const Icon = ICON_MAP[item.iconName];
         const isActive =
           item.href === "/ideas"
-            ? pathname === "/ideas" || (pathname.startsWith("/ideas/") && pathname !== "/ideas/new")
+            ? pathname === "/ideas" ||
+              (pathname.startsWith("/ideas/") &&
+                pathname !== "/ideas/new" &&
+                !pathname.startsWith("/ideas/drafts"))
             : pathname === item.href || pathname.startsWith(`${item.href}/`);
 
         return (

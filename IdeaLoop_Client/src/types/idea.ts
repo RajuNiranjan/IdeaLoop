@@ -1,6 +1,7 @@
 import type { UserSummary } from "./user";
 
 export type IdeaStatus =
+  | "DRAFT"
   | "SUBMITTED"
   | "UNDER_REVIEW"
   | "NEEDS_REVISION"
@@ -9,6 +10,29 @@ export type IdeaStatus =
   | "IN_IMPLEMENTATION"
   | "COMPLETED"
   | "REJECTED";
+
+export type AIWorkflowStatus =
+  | "NOT_STARTED"
+  | "PENDING"
+  | "RUNNING"
+  | "COMPLETED"
+  | "PARTIAL"
+  | "FAILED";
+
+export interface AIWorkflowRunSummary {
+  id: string;
+  status: AIWorkflowStatus;
+  trigger_type: string;
+  orchestration_strategy: string;
+  steps_completed: string[];
+  steps_failed: Record<string, string>;
+  providers_used: string[];
+  results_summary: Record<string, unknown> | null;
+  error_message: string | null;
+  started_at: string | null;
+  completed_at: string | null;
+  created_at: string;
+}
 
 export interface Idea {
   id: string;
@@ -21,12 +45,15 @@ export interface Idea {
   assigned_reviewer_id: string | null;
   status: IdeaStatus;
   latest_overall_score: number | null;
+  is_shared?: boolean;
   is_deleted: boolean;
-  submitted_at: string;
+  submitted_at: string | null;
   created_at: string;
   updated_at: string;
   submitter: UserSummary | null;
   assigned_reviewer: UserSummary | null;
+  ai_processing_status?: AIWorkflowStatus | null;
+  latest_workflow_run?: AIWorkflowRunSummary | null;
 }
 
 export interface IdeaListItem {
@@ -38,10 +65,12 @@ export interface IdeaListItem {
   assigned_reviewer_id: string | null;
   status: IdeaStatus;
   latest_overall_score: number | null;
-  submitted_at: string;
+  is_shared?: boolean;
+  submitted_at: string | null;
   created_at: string;
   updated_at: string;
   submitter: UserSummary | null;
+  ai_processing_status?: AIWorkflowStatus | null;
 }
 
 export interface IdeaCreateRequest {
@@ -49,6 +78,7 @@ export interface IdeaCreateRequest {
   description: string;
   department: string;
   expected_impact: string;
+  is_draft?: boolean;
 }
 
 export interface IdeaUpdateRequest {
@@ -65,7 +95,8 @@ export interface IdeaListFilters {
   department?: string;
   submitted_by?: string;
   search?: string;
-  sort_by?: "created_at" | "score";
+  sort_by?: "created_at" | "score" | "title" | "status" | "submitted_at" | "department";
   sort_order?: "asc" | "desc";
   own_only?: boolean;
+  drafts_only?: boolean;
 }

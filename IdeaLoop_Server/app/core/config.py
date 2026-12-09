@@ -55,6 +55,39 @@ class Settings(BaseSettings):
     OPENAI_EMBEDDING_DIMENSIONS: int = 1536
     OPENAI_TIMEOUT_SECONDS: int = Field(default=45, ge=5, le=180)
 
+    # Anthropic Claude
+    ANTHROPIC_API_KEY: str = ""
+    ANTHROPIC_BASE_URL: str = "https://api.anthropic.com/v1"
+    ANTHROPIC_MODEL: str = "claude-3-5-sonnet-latest"
+
+    # Google Gemini
+    GEMINI_API_KEY: str = ""
+    GEMINI_BASE_URL: str = "https://generativelanguage.googleapis.com/v1beta/openai/"
+    GEMINI_MODEL: str = "gemini-2.5-flash"
+    GEMINI_EMBEDDING_MODEL: str = "gemini-embedding-001"
+
+    # xAI Grok
+    XAI_API_KEY: str = ""
+    XAI_BASE_URL: str = "https://api.x.ai/v1"
+    XAI_MODEL: str = "grok-2-latest"
+
+    # NVIDIA NIM (Multi-Model Task Routing)
+    NVIDIA_ULTRA_API_KEY: str = ""
+    NVIDIA_ULTRA_BASE_URL: str = "https://integrate.api.nvidia.com/v1"
+    NVIDIA_ULTRA_MODEL: str = "nvidia/nemotron-3-ultra-550b-a55b"
+
+    NVIDIA_LIGHTNING_API_KEY: str = ""
+    NVIDIA_LIGHTNING_BASE_URL: str = "https://integrate.api.nvidia.com/v1"
+    NVIDIA_LIGHTNING_MODEL: str = "nvidia/nemotron-3.5-lightning-30b-a3b"
+
+    NVIDIA_EMBED_API_KEY: str = ""
+    NVIDIA_EMBED_BASE_URL: str = "https://integrate.api.nvidia.com/v1"
+    NVIDIA_EMBED_MODEL: str = "nvidia/nemotron-3.5-embed-1b"
+
+    NVIDIA_RERANK_API_KEY: str = ""
+    NVIDIA_RERANK_BASE_URL: str = "https://ai.api.nvidia.com/v1/retrieval/nvidia/nemotron-3.5-rerank-8b/reranking"
+    NVIDIA_RERANK_MODEL: str = "nvidia/nemotron-3.5-rerank-8b"
+
     # Evaluation Weights
     EVAL_WEIGHT_FEASIBILITY: float = Field(default=0.25, ge=0.0, le=1.0)
     EVAL_WEIGHT_BUSINESS_IMPACT: float = Field(default=0.35, ge=0.0, le=1.0)
@@ -98,7 +131,18 @@ class Settings(BaseSettings):
 
     @property
     def is_openai_configured(self) -> bool:
-        return bool(self.OPENAI_API_KEY and self.OPENAI_API_KEY.strip())
+        return any(
+            bool(k and k.strip())
+            for k in (
+                self.OPENAI_API_KEY,
+                self.GEMINI_API_KEY,
+                self.ANTHROPIC_API_KEY,
+                self.XAI_API_KEY,
+                self.NVIDIA_ULTRA_API_KEY,
+                self.NVIDIA_LIGHTNING_API_KEY,
+                self.NVIDIA_EMBED_API_KEY,
+            )
+        )
 
     @property
     def evaluation_weights(self) -> dict[str, float]:

@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
-import { Pencil, Rocket, Trash2 } from "lucide-react";
+import { Lock, Pencil, RefreshCw, Rocket, Send, Sparkles, Trash2 } from "lucide-react";
 
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { ErrorState } from "@/components/common/error-state";
@@ -20,7 +20,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useCurrentUser } from "@/hooks/use-current-user";
-import { useDeleteIdea, useIdea } from "@/hooks/use-ideas";
+import { useDeleteIdea, useIdea, useSubmitDraft } from "@/hooks/use-ideas";
 import { useHasPermission } from "@/hooks/use-permissions";
 import { USER_EDITABLE_STATUSES } from "@/lib/constants";
 import { PERMISSIONS } from "@/lib/permissions";
@@ -36,9 +36,11 @@ export default function IdeaDetailPage() {
   const canCreateImpl = useHasPermission(PERMISSIONS.IMPLEMENTATIONS_MANAGE);
 
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
+  const [confirmSubmitOpen, setConfirmSubmitOpen] = useState(false);
 
   const ideaQuery = useIdea(ideaId);
   const deleteIdea = useDeleteIdea();
+  const submitDraft = useSubmitDraft();
 
   const implementationsQuery = useQuery({
     queryKey: ["implementations", "for-idea", ideaId],
@@ -59,11 +61,10 @@ export default function IdeaDetailPage() {
 
   const idea = ideaQuery.data;
   const isOwner = idea.submitted_by === user?.id;
-  const canEdit =
-    (isAdmin && idea.status !== "COMPLETED") ||
-    (isOwner && USER_EDITABLE_STATUSES.has(idea.status));
+  const isSuperAdmin = role === "SUPERADMIN";
+  const canEdit = isOwner && USER_EDITABLE_STATUSES.has(idea.status);
   const canDelete =
-    (isAdmin && idea.status !== "IN_IMPLEMENTATION" && idea.status !== "COMPLETED") ||
+    (isSuperAdmin && idea.status !== "IN_IMPLEMENTATION" && idea.status !== "COMPLETED") ||
     (isOwner && USER_EDITABLE_STATUSES.has(idea.status));
 
   const linkedProject = (implementationsQuery.data?.data ?? []).find(
@@ -73,24 +74,60 @@ export default function IdeaDetailPage() {
   const handleDelete = async () => {
     await deleteIdea.mutateAsync(idea.id);
     setConfirmDeleteOpen(false);
-    router.push("/ideas");
+    router.push(idea.status === "DRAFT" ? "/ideas/drafts" : "/ideas");
+  };
+
+  const handleSubmitDraft = async () => {
+    await submitDraft.mutateAsync(idea.id);
+    setConfirmSubmitOpen(false);
   };
 
   return (
     <div className="space-y-6">
       <PageHeader
         title={`${idea.idea_code}: ${idea.title}`}
-        description={`Submitted in ${idea.department} on ${formatDateTime(idea.submitted_at)}`}
+        description={
+          idea.submitted_at
+            ? `Submitted in ${idea.department} on ${formatDateTime(idea.submitted_at)}`
+            : `Private draft in ${idea.department} (not yet submitted)`
+        }
         breadcrumbs={[
           { label: "Dashboard", href: "/dashboard" },
-          { label: "Ideas", href: "/ideas" },
+          {
+            label: idea.status === "DRAFT" ? "Drafts" : "Submitted Ideas",
+            href: idea.status === "DRAFT" ? "/ideas/drafts" : "/ideas",
+          },
           { label: idea.idea_code },
         ]}
         actions={
           <div className="flex flex-wrap items-center gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => ideaQuery.refetch()}
+              disabled={ideaQuery.isFetching}
+            >
+              <RefreshCw
+                className={`h-3.5 w-3.5 ${ideaQuery.isFetching ? "animate-spin" : ""}`}
+              />
+              Refresh
+            </Button>
             <IdeaStatusBadge status={idea.status} />
+            {isOwner && idea.status !== "DRAFT" && !isAdmin ? (
+              <Badge variant="secondary" className="gap-1">
+                <Lock className="h-3 w-3" />
+                Read-only
+              </Badge>
+            ) : null}
             {idea.latest_overall_score !== null ? (
               <Badge variant="default">AI Score: {idea.latest_overall_score.toFixed(1)}/100</Badge>
+            ) : null}
+            {isOwner && idea.status === "DRAFT" ? (
+              <Button size="sm" onClick={() => setConfirmSubmitOpen(true)}>
+                <Send className="h-3.5 w-3.5 mr-1" />
+                Submit Idea
+              </Button>
             ) : null}
             {linkedProject ? (
               <Button variant="outline" size="sm" asChild>
@@ -187,6 +224,42 @@ export default function IdeaDetailPage() {
                   <span className="text-xs text-muted-foreground">Last Updated</span>
                   <p className="text-xs">{formatDateTime(idea.updated_at)}</p>
                 </div>
+                {idea.latest_workflow_run ? (
+                  <div className="rounded-lg border border-border bg-secondary/40 p-3 space-y-1.5">
+                    <div className="flex items-center justify-between">
+                      <span className="inline-flex items-center gap-1 text-xs font-semibold">
+                        <Sparkles className="h-3.5 w-3.5 text-primary" />
+                        AI Processing
+                      </span>
+                      <Badge
+                        variant={
+                          idea.latest_workflow_run.status === "COMPLETED"
+                            ? "success"
+                            : idea.latest_workflow_run.status === "FAILED"
+                              ? "destructive"
+                              : "info"
+                        }
+                      >
+                        {idea.latest_workflow_run.status}
+                      </Badge>
+                    </div>
+                    {idea.latest_workflow_run.steps_completed.length > 0 ? (
+                      <p className="text-xs text-muted-foreground">
+                        Steps: {idea.latest_workflow_run.steps_completed.join(", ")}
+                      </p>
+                    ) : null}
+                    {idea.latest_workflow_run.providers_used.length > 0 ? (
+                      <p className="text-xs text-muted-foreground">
+                        Providers: {idea.latest_workflow_run.providers_used.join(", ")}
+                      </p>
+                    ) : null}
+                    {idea.latest_workflow_run.error_message ? (
+                      <p className="text-xs text-destructive">
+                        {idea.latest_workflow_run.error_message}
+                      </p>
+                    ) : null}
+                  </div>
+                ) : null}
               </CardContent>
             </Card>
           </div>
@@ -218,6 +291,16 @@ export default function IdeaDetailPage() {
         variant="destructive"
         isLoading={deleteIdea.isPending}
         onConfirm={handleDelete}
+      />
+
+      <ConfirmDialog
+        open={confirmSubmitOpen}
+        onOpenChange={setConfirmSubmitOpen}
+        title={`Submit ${idea.idea_code}?`}
+        description="Once submitted, this idea becomes read-only and cannot be edited or deleted. If automatic AI processing is enabled, the AI workflow will start in the background."
+        confirmLabel="Submit Idea"
+        isLoading={submitDraft.isPending}
+        onConfirm={handleSubmitDraft}
       />
     </div>
   );

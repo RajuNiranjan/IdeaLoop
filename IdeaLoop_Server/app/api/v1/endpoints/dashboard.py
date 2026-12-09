@@ -66,9 +66,9 @@ async def get_idea_status_stats(
     summary="Get planned vs realised business impact aggregation",
 )
 async def get_impact_dashboard(
-    _user: User = Depends(require_permission(Permission.DASHBOARD_USER_VIEW)),
+    current_user: User = Depends(require_permission(Permission.DASHBOARD_USER_VIEW)),
     db: AsyncSession = Depends(get_db),
 ) -> APIResponse[ImpactDashboardResponse]:
     service = DashboardService(db)
-    impact = await service.get_impact_stats()
+    impact = await service.get_impact_stats(current_user)
     return APIResponse(message="Impact analytics retrieved", data=impact)

@@ -35,7 +35,27 @@ export function useCreateIdea() {
     onSuccess: (created) => {
       queryClient.invalidateQueries({ queryKey: IDEA_QUERY_KEYS.all });
       queryClient.invalidateQueries({ queryKey: ["dashboard"] });
-      toast.success(`Idea ${created.idea_code} submitted successfully`);
+      toast.success(
+        created.status === "DRAFT"
+          ? `Draft ${created.idea_code} saved`
+          : `Idea ${created.idea_code} submitted successfully`
+      );
+    },
+    onError: (err) => {
+      toast.error(getErrorMessage(err));
+    },
+  });
+}
+
+export function useSubmitDraft() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (ideaId: string) => ideaService.submitDraft(ideaId),
+    onSuccess: (submitted) => {
+      queryClient.setQueryData(IDEA_QUERY_KEYS.detail(submitted.id), submitted);
+      queryClient.invalidateQueries({ queryKey: IDEA_QUERY_KEYS.all });
+      queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+      toast.success(`Idea ${submitted.idea_code} submitted successfully`);
     },
     onError: (err) => {
       toast.error(getErrorMessage(err));
