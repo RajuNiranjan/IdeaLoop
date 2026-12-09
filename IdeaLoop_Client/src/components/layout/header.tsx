@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { LogOut, Menu, Moon, Sparkles, Sun, UserCircle } from "lucide-react";
+import { LogOut, Menu, Moon, Search, Sparkles, Sun, UserCircle } from "lucide-react";
 import { useDispatch } from "react-redux";
 
 import { RoleBadge } from "@/components/common/status-badge";
@@ -60,6 +60,16 @@ export function Header() {
           onClick={() => dispatch(setMobileNavOpen(true))}
         >
           <Menu className="h-5 w-5" />
+        </Button>
+
+        <Button
+          variant="outline"
+          size="icon"
+          className="h-9 w-9 rounded-full sm:hidden"
+          aria-label="Search or open command palette"
+          onClick={() => dispatch(setCommandPaletteOpen(true))}
+        >
+          <Search className="h-4 w-4" />
         </Button>
 
         <form onSubmit={handleSearchSubmit} className="relative hidden w-full max-w-md sm:block">
