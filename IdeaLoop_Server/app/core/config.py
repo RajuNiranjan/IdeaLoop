@@ -109,6 +109,18 @@ class Settings(BaseSettings):
             "strategic_alignment": self.EVAL_WEIGHT_STRATEGIC_ALIGNMENT,
         }
 
+    @field_validator("DATABASE_URL")
+    @classmethod
+    def normalize_database_url(cls, value: str) -> str:
+        url = value.strip()
+        if url.startswith("postgres://"):
+            url = "postgresql+asyncpg://" + url[len("postgres://") :]
+        elif url.startswith("postgresql://"):
+            url = "postgresql+asyncpg://" + url[len("postgresql://") :]
+        if "sslmode=" in url:
+            url = url.replace("sslmode=", "ssl=")
+        return url
+
     @field_validator("JWT_SECRET_KEY")
     @classmethod
     def validate_jwt_secret(cls, value: str) -> str:
