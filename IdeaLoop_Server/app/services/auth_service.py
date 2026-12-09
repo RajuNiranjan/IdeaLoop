@@ -65,6 +65,8 @@ class AuthService:
         state_record = await self.user_repo.consume_oauth_state(state_hash, provider)
         if state_record is None:
             raise AuthenticationError("Invalid, expired, or already used OAuth state")
+        # Persist state consumption immediately so failed provider exchanges cannot replay the state
+        await self.session.commit()
 
         oauth_provider = get_oauth_provider(provider)
         identity = await oauth_provider.exchange_code_and_verify(
@@ -115,7 +117,11 @@ class AuthService:
             # Only allow claiming a pre-provisioned CLI account that has no OAuth links yet.
             existing_email_user = await self.user_repo.get_by_email(identity.email)
             if existing_email_user is not None:
-                if existing_email_user.oauth_accounts or not identity.email_verified:
+                if (
+                    existing_email_user.oauth_accounts
+                    or not identity.email_verified
+                    or existing_email_user.role != Role.USER
+                ):
                     raise ConflictError(
                         "An account with this email already exists via another sign-in provider. "
                         "Sign in with your original provider and link this identity explicitly."

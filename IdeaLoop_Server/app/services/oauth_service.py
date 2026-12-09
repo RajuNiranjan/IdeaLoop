@@ -324,11 +324,14 @@ class MicrosoftOAuthProvider(BaseOAuthProvider):
         if not subject or not email:
             raise AuthenticationError("Microsoft ID token missing required subject or email claims")
 
+        # Microsoft only guarantees email ownership when xms_edov is truthy (or explicit verified email claim)
+        email_verified = bool(claims.get("xms_edov"))
+
         return VerifiedOAuthIdentity(
             provider=self.provider,
             provider_subject=str(subject),
             email=str(email).lower(),
-            email_verified=True,
+            email_verified=email_verified,
             full_name=str(full_name or str(email).split("@")[0]),
             profile_picture=None,
         )

@@ -128,11 +128,12 @@ async def seed_sample_ideas() -> None:
                 )
             ).scalar_one_or_none()
             if existing is not None:
-                existing.title = item["title"]
-                existing.department = item["department"]
-                existing.description = item["description"]
-                existing.expected_impact = item["expected_impact"]
-                updated += 1
+                if existing.submitted_by == seed_user.id:
+                    existing.title = item["title"]
+                    existing.department = item["department"]
+                    existing.description = item["description"]
+                    existing.expected_impact = item["expected_impact"]
+                    updated += 1
                 continue
 
             idea = Idea(

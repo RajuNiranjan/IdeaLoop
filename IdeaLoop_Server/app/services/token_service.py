@@ -99,7 +99,13 @@ class TokenService:
 
         now = utc_now()
 
-        # Reuse detection: token was already revoked or rotated
+        if ensure_utc(existing.expires_at) <= now:
+            if existing.revoked_at is None:
+                existing.revoked_at = now
+                await self.session.commit()
+            raise AuthenticationError("Refresh token has expired")
+
+        # Reuse detection: token was already revoked or rotated before expiry
         if existing.revoked_at is not None:
             await self.user_repo.revoke_token_family(existing.family_id)
             await self.audit_service.log(

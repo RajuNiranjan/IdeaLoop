@@ -103,7 +103,23 @@ class DuplicateService:
 
                 existing_rel = await self.idea_repo.get_relationship_pair(
                     idea.id, candidate.id, rel_type
+                ) or await self.idea_repo.get_relationship_pair(
+                    candidate.id, idea.id, rel_type
                 )
+                if existing_rel is None:
+                    alt_type = (
+                        RelationshipType.OVERLAPPING
+                        if rel_type == RelationshipType.POTENTIAL_DUPLICATE
+                        else RelationshipType.POTENTIAL_DUPLICATE
+                    )
+                    existing_rel = await self.idea_repo.get_relationship_pair(
+                        idea.id, candidate.id, alt_type
+                    ) or await self.idea_repo.get_relationship_pair(
+                        candidate.id, idea.id, alt_type
+                    )
+                    if existing_rel is not None:
+                        existing_rel.relationship_type = rel_type
+                        existing_rel.similarity_score = round(score, 4)
                 explanation = existing_rel.explanation if existing_rel else None
 
                 if explanation is None and settings.is_openai_configured:
@@ -121,7 +137,7 @@ class DuplicateService:
                             similarity_score=score,
                         )
                         explanation = ai_expl.overlap_summary
-                    except ExternalServiceUnavailableError:
+                    except (ExternalServiceUnavailableError, BadRequestError):
                         explanation = (
                             f"Semantic similarity {score:.2f} detected between "
                             f"'{idea.idea_code}' and '{candidate.idea_code}'."

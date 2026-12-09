@@ -5,7 +5,13 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Query, Request, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.dependencies import get_client_ip, get_db, require_permission
+from app.core.dependencies import (
+    SlidingWindowRateLimiter,
+    get_client_ip,
+    get_db,
+    rate_limit,
+    require_permission,
+)
 from app.core.permissions import Permission
 from app.models.user import User
 from app.schemas.common import APIResponse
@@ -18,17 +24,19 @@ from app.schemas.duplicate import (
 from app.services.duplicate_service import DuplicateService
 
 router = APIRouter(prefix="/ideas", tags=["Duplicates & Relationships"])
+_duplicate_scan_rate_limiter = SlidingWindowRateLimiter(max_requests=15, window_seconds=60)
 
 
 @router.get(
     "/{idea_id}/duplicates",
     response_model=APIResponse[DuplicateDetectionResponse],
     summary="Detect semantic duplicates/overlaps and list related ideas",
+    dependencies=[Depends(rate_limit(_duplicate_scan_rate_limiter, "duplicate_scan"))],
 )
 async def get_duplicates(
     request: Request,
     idea_id: UUID,
-    refresh: bool = Query(default=True, description="Generate embedding and run vector search if configured"),
+    refresh: bool = Query(default=False, description="Generate embedding and run vector search if configured"),
     current_user: User = Depends(require_permission(Permission.DUPLICATE_VIEW)),
     db: AsyncSession = Depends(get_db),
 ) -> APIResponse[DuplicateDetectionResponse]:

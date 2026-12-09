@@ -350,9 +350,8 @@ export function DuplicatesPanel({ idea }: { idea: Idea }) {
           }
           mergeMutation.mutate();
         }}
-      />
-      {mergeTargetId !== null ? (
-        <div className="rounded-lg border border-border bg-card p-4 space-y-2">
+      >
+        <div className="space-y-2 py-2">
           <Label htmlFor="merge-reason">Merge Justification *</Label>
           <Textarea
             id="merge-reason"
@@ -361,7 +360,7 @@ export function DuplicatesPanel({ idea }: { idea: Idea }) {
             placeholder="Explain why these ideas are being consolidated..."
           />
         </div>
-      ) : null}
+      </ConfirmDialog>
     </div>
   );
 }

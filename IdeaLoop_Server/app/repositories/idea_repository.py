@@ -91,12 +91,18 @@ class IdeaRepository(BaseRepository[Idea]):
         if submitted_by is not None:
             filters.append(Idea.submitted_by == submitted_by)
         if search:
-            pattern = f"%{search.strip()}%"
+            escaped = (
+                search.strip()
+                .replace("\\", "\\\\")
+                .replace("%", "\\%")
+                .replace("_", "\\_")
+            )
+            pattern = f"%{escaped}%"
             filters.append(
                 or_(
-                    Idea.title.ilike(pattern),
-                    Idea.description.ilike(pattern),
-                    Idea.idea_code.ilike(pattern),
+                    Idea.title.ilike(pattern, escape="\\"),
+                    Idea.description.ilike(pattern, escape="\\"),
+                    Idea.idea_code.ilike(pattern, escape="\\"),
                 )
             )
 

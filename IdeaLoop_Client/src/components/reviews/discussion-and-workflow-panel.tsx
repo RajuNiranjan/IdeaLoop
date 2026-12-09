@@ -100,13 +100,17 @@ export function DiscussionAndWorkflowPanel({ idea }: { idea: Idea }) {
 
   const decisionMutation = useMutation({
     mutationFn: (values: DecisionFormValues) => reviewService.makeDecision(idea.id, values),
-    onSuccess: () => {
+    onSuccess: (_data, vars) => {
       queryClient.invalidateQueries({ queryKey: ["history", idea.id] });
       queryClient.invalidateQueries({ queryKey: IDEA_QUERY_KEYS.detail(idea.id) });
       queryClient.invalidateQueries({ queryKey: IDEA_QUERY_KEYS.all });
       queryClient.invalidateQueries({ queryKey: ["dashboard"] });
       setPendingDecision(null);
-      decisionForm.reset();
+      const nextValid = ALLOWED_WORKFLOW_TRANSITIONS[vars.new_status] ?? [];
+      decisionForm.reset({
+        new_status: nextValid[0] ?? allowedNextStatuses[0],
+        reason: "",
+      });
       toast.success("Workflow decision applied");
     },
     onError: (err) => toast.error(getErrorMessage(err)),

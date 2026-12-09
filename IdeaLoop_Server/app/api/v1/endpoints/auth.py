@@ -1,6 +1,6 @@
 """Authentication endpoints exclusively for Google & Microsoft OAuth 2.0 / OIDC and custom JWT tokens."""
 
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urlsplit
 
 from fastapi import APIRouter, Cookie, Depends, Query, Request, Response
 from fastapi.responses import RedirectResponse
@@ -14,7 +14,7 @@ from app.core.dependencies import (
     rate_limit,
     require_authenticated_user,
 )
-from app.core.exceptions import AuthenticationError
+from app.core.exceptions import AppException, AuthenticationError
 from app.models.user import User
 from app.schemas.auth import (
     AuthUserResponse,
@@ -52,6 +52,88 @@ def _clear_refresh_cookie(response: Response) -> None:
         key=REFRESH_COOKIE_NAME,
         domain=settings.COOKIE_DOMAIN or None,
         path="/api/v1/auth",
+    )
+
+
+def _get_safe_redirect_url(redirect_after: str | None) -> str | None:
+    """Validate redirect_after against allowed origin (scheme + netloc), preventing open redirects."""
+    if not redirect_after:
+        return None
+    candidate = redirect_after.strip()
+    if candidate.startswith("/") and not candidate.startswith("//"):
+        return f"{settings.FRONTEND_URL.rstrip('/')}{candidate}"
+
+    parsed = urlsplit(candidate)
+    if parsed.scheme.lower() not in {"http", "https"} or not parsed.netloc:
+        return None
+
+    allowed_origins = {
+        (urlsplit(origin).scheme.lower(), urlsplit(origin).netloc.lower())
+        for origin in {settings.FRONTEND_URL, *settings.cors_origins_list}
+        if origin
+    }
+    if (parsed.scheme.lower(), parsed.netloc.lower()) in allowed_origins:
+        return candidate
+    return None
+
+
+async def _handle_provider_callback(
+    *,
+    provider: OAuthProvider,
+    provider_label: str,
+    request: Request,
+    response: Response,
+    code: str | None,
+    state: str | None,
+    error: str | None,
+    db: AsyncSession,
+):
+    if error:
+        return RedirectResponse(
+            url=f"{settings.FRONTEND_URL.rstrip('/')}/login?{urlencode({'error': error})}",
+            status_code=302,
+        )
+    if not code or not state:
+        return RedirectResponse(
+            url=f"{settings.FRONTEND_URL.rstrip('/')}/login?{urlencode({'error': 'Missing OAuth authorization code or state'})}",
+            status_code=302,
+        )
+
+    auth_service = AuthService(db)
+    try:
+        token_pair, redirect_after = await auth_service.handle_oauth_callback(
+            provider=provider,
+            code=code,
+            state=state,
+            user_agent=request.headers.get("User-Agent"),
+            ip_address=get_client_ip(request),
+        )
+    except AppException as exc:
+        return RedirectResponse(
+            url=f"{settings.FRONTEND_URL.rstrip('/')}/login?{urlencode({'error': exc.message})}",
+            status_code=302,
+        )
+
+    safe_redirect = _get_safe_redirect_url(redirect_after)
+    if safe_redirect:
+        separator = "&" if "?" in safe_redirect else "?"
+        redir = RedirectResponse(
+            url=f"{safe_redirect}{separator}{urlencode({'session_id': str(token_pair.session_id)})}",
+            status_code=302,
+        )
+        _set_refresh_cookie(redir, token_pair.refresh_token)
+        return redir
+
+    _set_refresh_cookie(response, token_pair.refresh_token)
+    return APIResponse(
+        message=f"{provider_label} authentication successful",
+        data=TokenResponse(
+            access_token=token_pair.access_token,
+            refresh_token=token_pair.refresh_token,
+            expires_in=token_pair.expires_in,
+            session_id=token_pair.session_id,
+            user=AuthUserResponse.model_validate(token_pair.user),
+        ),
     )
 
 
@@ -113,41 +195,15 @@ async def google_callback(
     error: str | None = Query(default=None),
     db: AsyncSession = Depends(get_db),
 ):
-    if error:
-        return RedirectResponse(
-            url=f"{settings.FRONTEND_URL}/login?{urlencode({'error': error})}",
-            status_code=302,
-        )
-    if not code or not state:
-        raise AuthenticationError("Missing OAuth authorization code or state")
-
-    auth_service = AuthService(db)
-    token_pair, redirect_after = await auth_service.handle_oauth_callback(
+    return await _handle_provider_callback(
         provider=OAuthProvider.GOOGLE,
+        provider_label="Google",
+        request=request,
+        response=response,
         code=code,
         state=state,
-        user_agent=request.headers.get("User-Agent"),
-        ip_address=get_client_ip(request),
-    )
-    allowed_prefixes = tuple({settings.FRONTEND_URL, *settings.cors_origins_list})
-    if redirect_after and redirect_after.startswith(allowed_prefixes):
-        redir = RedirectResponse(
-            url=f"{redirect_after}?{urlencode({'session_id': str(token_pair.session_id)})}",
-            status_code=302,
-        )
-        _set_refresh_cookie(redir, token_pair.refresh_token)
-        return redir
-
-    _set_refresh_cookie(response, token_pair.refresh_token)
-    return APIResponse(
-        message="Google authentication successful",
-        data=TokenResponse(
-            access_token=token_pair.access_token,
-            refresh_token=token_pair.refresh_token,
-            expires_in=token_pair.expires_in,
-            session_id=token_pair.session_id,
-            user=AuthUserResponse.model_validate(token_pair.user),
-        ),
+        error=error,
+        db=db,
     )
 
 
@@ -209,41 +265,15 @@ async def microsoft_callback(
     error: str | None = Query(default=None),
     db: AsyncSession = Depends(get_db),
 ):
-    if error:
-        return RedirectResponse(
-            url=f"{settings.FRONTEND_URL}/login?{urlencode({'error': error})}",
-            status_code=302,
-        )
-    if not code or not state:
-        raise AuthenticationError("Missing OAuth authorization code or state")
-
-    auth_service = AuthService(db)
-    token_pair, redirect_after = await auth_service.handle_oauth_callback(
+    return await _handle_provider_callback(
         provider=OAuthProvider.MICROSOFT,
+        provider_label="Microsoft",
+        request=request,
+        response=response,
         code=code,
         state=state,
-        user_agent=request.headers.get("User-Agent"),
-        ip_address=get_client_ip(request),
-    )
-    allowed_prefixes = tuple({settings.FRONTEND_URL, *settings.cors_origins_list})
-    if redirect_after and redirect_after.startswith(allowed_prefixes):
-        redir = RedirectResponse(
-            url=f"{redirect_after}?{urlencode({'session_id': str(token_pair.session_id)})}",
-            status_code=302,
-        )
-        _set_refresh_cookie(redir, token_pair.refresh_token)
-        return redir
-
-    _set_refresh_cookie(response, token_pair.refresh_token)
-    return APIResponse(
-        message="Microsoft authentication successful",
-        data=TokenResponse(
-            access_token=token_pair.access_token,
-            refresh_token=token_pair.refresh_token,
-            expires_in=token_pair.expires_in,
-            session_id=token_pair.session_id,
-            user=AuthUserResponse.model_validate(token_pair.user),
-        ),
+        error=error,
+        db=db,
     )
 
 
