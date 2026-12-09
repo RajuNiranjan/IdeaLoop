@@ -100,16 +100,31 @@ def require_permission(*required_permissions: Permission) -> Callable[..., User]
 
 
 class SlidingWindowRateLimiter:
-    """Thread/async-safe per-key sliding-window rate limiter."""
+    """Thread/async-safe per-key sliding-window rate limiter with bounded memory."""
 
-    def __init__(self, max_requests: int, window_seconds: int = 60) -> None:
+    def __init__(
+        self, max_requests: int, window_seconds: int = 60, max_keys: int = 10_000
+    ) -> None:
         self.max_requests = max_requests
         self.window_seconds = window_seconds
+        self.max_keys = max_keys
         self._buckets: dict[str, deque[float]] = defaultdict(deque)
+
+    def _evict_stale(self, cutoff: float) -> None:
+        stale_keys = [
+            k for k, q in self._buckets.items() if not q or q[-1] <= cutoff
+        ]
+        for k in stale_keys:
+            self._buckets.pop(k, None)
+        while len(self._buckets) >= self.max_keys:
+            oldest_key = next(iter(self._buckets))
+            self._buckets.pop(oldest_key, None)
 
     def check(self, key: str) -> None:
         now = time.monotonic()
         cutoff = now - self.window_seconds
+        if key not in self._buckets and len(self._buckets) >= self.max_keys:
+            self._evict_stale(cutoff)
         bucket = self._buckets[key]
         while bucket and bucket[0] <= cutoff:
             bucket.popleft()

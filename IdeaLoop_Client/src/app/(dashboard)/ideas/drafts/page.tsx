@@ -64,6 +64,7 @@ export default function DraftsPage() {
     {
       key: "title",
       header: "Title",
+      sortKey: "title",
       render: (row) => (
         <div className="max-w-xs">
           <Link
@@ -84,6 +85,7 @@ export default function DraftsPage() {
     {
       key: "updated",
       header: "Last Updated",
+      sortKey: "created_at",
       render: (row) => (
         <span className="text-xs text-muted-foreground">{formatDate(row.updated_at)}</span>
       ),
@@ -185,6 +187,18 @@ export default function DraftsPage() {
           emptyDescription="Create a new idea and choose 'Save as Draft' to work on it privately."
           onPageChange={setPage}
           rowKey={(row) => row.id}
+          sortBy={sortBy}
+          sortOrder={sortOrder}
+          onSortChange={(nextKey) => {
+            const key = nextKey as NonNullable<IdeaListFilters["sort_by"]>;
+            if (sortBy === key) {
+              setSortOrder((prev) => (prev === "asc" ? "desc" : "asc"));
+            } else {
+              setSortBy(key);
+              setSortOrder(key === "created_at" ? "desc" : "asc");
+            }
+            setPage(1);
+          }}
         />
       )}
 

@@ -25,15 +25,24 @@ import type { IdeaEvaluation } from "@/types/evaluation";
 import type { IdeaListItem } from "@/types/idea";
 
 const STATUS_COLORS = [
-  "#ff5a26",
-  "#161618",
-  "#f59e0b",
-  "#10b981",
-  "#6e6e77",
-  "#ff8259",
-  "#059669",
-  "#dc2626",
+  "var(--chart-1)",
+  "var(--chart-3)",
+  "var(--chart-4)",
+  "var(--chart-5)",
+  "var(--chart-2)",
+  "#a855f7",
+  "#ec4899",
+  "#ef4444",
 ];
+
+const TOOLTIP_STYLE = {
+  backgroundColor: "var(--popover)",
+  borderColor: "var(--border)",
+  borderRadius: "1rem",
+  color: "var(--popover-foreground)",
+  boxShadow: "0 12px 30px -10px rgba(0,0,0,0.35)",
+  fontSize: "12px",
+};
 
 interface DashboardChartsProps {
   statusStats: StatusStat[];
@@ -106,16 +115,17 @@ export function DashboardCharts({
                   nameKey="name"
                   cx="50%"
                   cy="50%"
-                  innerRadius={55}
+                  innerRadius={58}
                   outerRadius={90}
-                  paddingAngle={3}
+                  paddingAngle={4}
+                  stroke="none"
                 >
                   {statusData.map((_, idx) => (
                     <Cell key={idx} fill={STATUS_COLORS[idx % STATUS_COLORS.length]} />
                   ))}
                 </Pie>
-                <Tooltip />
-                <Legend />
+                <Tooltip contentStyle={TOOLTIP_STYLE} />
+                <Legend wrapperStyle={{ fontSize: "12px" }} />
               </PieChart>
             </ResponsiveContainer>
           )}
@@ -134,17 +144,32 @@ export function DashboardCharts({
           ) : (
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={departmentStats}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                <XAxis dataKey="department" tick={{ fontSize: 11 }} />
-                <YAxis allowDecimals={false} tick={{ fontSize: 11 }} />
-                <Tooltip />
-                <Legend />
-                <Bar dataKey="count" name="Total Ideas" fill="#ff5a26" radius={[6, 6, 0, 0]} />
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" vertical={false} />
+                <XAxis
+                  dataKey="department"
+                  tick={{ fontSize: 11, fill: "var(--chart-tick)" }}
+                  axisLine={false}
+                  tickLine={false}
+                />
+                <YAxis
+                  allowDecimals={false}
+                  tick={{ fontSize: 11, fill: "var(--chart-tick)" }}
+                  axisLine={false}
+                  tickLine={false}
+                />
+                <Tooltip contentStyle={TOOLTIP_STYLE} />
+                <Legend wrapperStyle={{ fontSize: "12px" }} />
+                <Bar
+                  dataKey="count"
+                  name="Total Ideas"
+                  fill="var(--chart-1)"
+                  radius={[8, 8, 0, 0]}
+                />
                 <Bar
                   dataKey="approved_count"
                   name="Approved"
-                  fill="#161618"
-                  radius={[6, 6, 0, 0]}
+                  fill="var(--chart-3)"
+                  radius={[8, 8, 0, 0]}
                 />
               </BarChart>
             </ResponsiveContainer>
@@ -164,16 +189,33 @@ export function DashboardCharts({
           ) : (
             <ResponsiveContainer width="100%" height="100%">
               <AreaChart data={timelineData}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                <XAxis dataKey="date" tick={{ fontSize: 11 }} />
-                <YAxis allowDecimals={false} tick={{ fontSize: 11 }} />
-                <Tooltip />
+                <defs>
+                  <linearGradient id="velocityGradient" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor="var(--brand-primary)" stopOpacity={0.38} />
+                    <stop offset="95%" stopColor="var(--brand-primary)" stopOpacity={0.0} />
+                  </linearGradient>
+                </defs>
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" vertical={false} />
+                <XAxis
+                  dataKey="date"
+                  tick={{ fontSize: 11, fill: "var(--chart-tick)" }}
+                  axisLine={false}
+                  tickLine={false}
+                />
+                <YAxis
+                  allowDecimals={false}
+                  tick={{ fontSize: 11, fill: "var(--chart-tick)" }}
+                  axisLine={false}
+                  tickLine={false}
+                />
+                <Tooltip contentStyle={TOOLTIP_STYLE} />
                 <Area
                   type="monotone"
                   dataKey="submissions"
                   name="Ideas Submitted"
-                  stroke="#ff5a26"
-                  fill="#fff1ec"
+                  stroke="var(--brand-primary)"
+                  strokeWidth={2.5}
+                  fill="url(#velocityGradient)"
                 />
               </AreaChart>
             </ResponsiveContainer>
@@ -196,13 +238,22 @@ export function DashboardCharts({
           ) : (
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={impactData}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                <XAxis dataKey="unit" tick={{ fontSize: 11 }} />
-                <YAxis tick={{ fontSize: 11 }} />
-                <Tooltip />
-                <Legend />
-                <Bar dataKey="Planned" fill="#161618" radius={[6, 6, 0, 0]} />
-                <Bar dataKey="Realised" fill="#ff5a26" radius={[6, 6, 0, 0]} />
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" vertical={false} />
+                <XAxis
+                  dataKey="unit"
+                  tick={{ fontSize: 11, fill: "var(--chart-tick)" }}
+                  axisLine={false}
+                  tickLine={false}
+                />
+                <YAxis
+                  tick={{ fontSize: 11, fill: "var(--chart-tick)" }}
+                  axisLine={false}
+                  tickLine={false}
+                />
+                <Tooltip contentStyle={TOOLTIP_STYLE} />
+                <Legend wrapperStyle={{ fontSize: "12px" }} />
+                <Bar dataKey="Planned" fill="var(--chart-2)" radius={[8, 8, 0, 0]} />
+                <Bar dataKey="Realised" fill="var(--chart-1)" radius={[8, 8, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           )}
@@ -224,11 +275,26 @@ export function DashboardCharts({
           ) : (
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={scoreBands}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                <XAxis dataKey="band" tick={{ fontSize: 12 }} />
-                <YAxis allowDecimals={false} tick={{ fontSize: 12 }} />
-                <Tooltip />
-                <Bar dataKey="count" name="Evaluations" fill="#7c3aed" radius={[6, 6, 0, 0]} />
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" vertical={false} />
+                <XAxis
+                  dataKey="band"
+                  tick={{ fontSize: 12, fill: "var(--chart-tick)" }}
+                  axisLine={false}
+                  tickLine={false}
+                />
+                <YAxis
+                  allowDecimals={false}
+                  tick={{ fontSize: 12, fill: "var(--chart-tick)" }}
+                  axisLine={false}
+                  tickLine={false}
+                />
+                <Tooltip contentStyle={TOOLTIP_STYLE} />
+                <Bar
+                  dataKey="count"
+                  name="Evaluations"
+                  fill="var(--brand-secondary)"
+                  radius={[10, 10, 0, 0]}
+                />
               </BarChart>
             </ResponsiveContainer>
           )}

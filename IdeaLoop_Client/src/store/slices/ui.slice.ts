@@ -4,12 +4,14 @@ interface UIState {
   sidebarCollapsed: boolean;
   mobileNavOpen: boolean;
   globalSearchQuery: string;
+  commandPaletteOpen: boolean;
 }
 
 const initialState: UIState = {
   sidebarCollapsed: false,
   mobileNavOpen: false,
   globalSearchQuery: "",
+  commandPaletteOpen: false,
 };
 
 const uiSlice = createSlice({
@@ -28,6 +30,9 @@ const uiSlice = createSlice({
     setGlobalSearchQuery(state, action: PayloadAction<string>) {
       state.globalSearchQuery = action.payload;
     },
+    setCommandPaletteOpen(state, action: PayloadAction<boolean>) {
+      state.commandPaletteOpen = action.payload;
+    },
   },
 });
 
@@ -36,6 +41,7 @@ export const {
   setSidebarCollapsed,
   setMobileNavOpen,
   setGlobalSearchQuery,
+  setCommandPaletteOpen,
 } = uiSlice.actions;
 
 export default uiSlice.reducer;

@@ -55,6 +55,7 @@ function IdeasPageContent() {
     {
       key: "title",
       header: "Title",
+      sortKey: "title",
       render: (row) => (
         <div className="max-w-xs">
           <Link
@@ -79,6 +80,7 @@ function IdeasPageContent() {
     {
       key: "status",
       header: "Status",
+      sortKey: "status",
       render: (row) => <IdeaStatusBadge status={row.status} />,
     },
     {
@@ -96,6 +98,7 @@ function IdeasPageContent() {
     {
       key: "score",
       header: "AI Score",
+      sortKey: "score",
       render: (row) =>
         row.latest_overall_score !== null ? (
           <span className="font-semibold text-foreground">
@@ -108,6 +111,7 @@ function IdeasPageContent() {
     {
       key: "submitted",
       header: "Submitted",
+      sortKey: "submitted_at",
       render: (row) => (
         <span className="text-xs text-muted-foreground">
           {row.submitted_at ? formatDate(row.submitted_at) : "Draft"}
@@ -121,8 +125,10 @@ function IdeasPageContent() {
       render: (row) => {
         const canEdit =
           row.submitted_by === user?.id && USER_EDITABLE_STATUSES.has(row.status);
-        const canDelete =
-          (isSuperAdmin && row.status !== "IN_IMPLEMENTATION" && row.status !== "COMPLETED") ||
+        const isDeleteLockedByStatus =
+          row.status === "IN_IMPLEMENTATION" || row.status === "COMPLETED";
+        const showDeleteButton =
+          isSuperAdmin ||
           (row.submitted_by === user?.id && USER_EDITABLE_STATUSES.has(row.status));
 
         return (
@@ -139,13 +145,23 @@ function IdeasPageContent() {
                 </Link>
               </Button>
             ) : null}
-            {canDelete ? (
+            {showDeleteButton ? (
               <Button
                 variant="ghost"
                 size="icon"
-                className="text-destructive hover:text-destructive"
-                title="Delete idea"
-                onClick={() => setDeleteTarget(row)}
+                disabled={isDeleteLockedByStatus}
+                className="text-destructive hover:text-destructive disabled:opacity-40"
+                title={
+                  isDeleteLockedByStatus
+                    ? "Ideas in implementation or completed cannot be deleted"
+                    : "Delete idea"
+                }
+                aria-label="Delete idea"
+                onClick={() => {
+                  if (!isDeleteLockedByStatus) {
+                    setDeleteTarget(row);
+                  }
+                }}
               >
                 <Trash2 className="h-4 w-4" />
               </Button>
@@ -186,7 +202,7 @@ function IdeasPageContent() {
       />
 
       {/* Filter Bar */}
-      <div className="grid gap-3 rounded-xl border border-border bg-card p-4 sm:grid-cols-2 lg:grid-cols-5">
+      <div className="surface-glass grid gap-3 rounded-3xl p-4 sm:grid-cols-2 lg:grid-cols-5">
         <div className="relative lg:col-span-2">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input
@@ -285,6 +301,28 @@ function IdeasPageContent() {
           isLoading={ideasQuery.isLoading}
           meta={ideasQuery.data?.meta}
           onPageChange={(nextPage) => setFilters((prev) => ({ ...prev, page: nextPage }))}
+          sortBy={filters.sort_by}
+          sortOrder={filters.sort_order}
+          onSortChange={(nextKey) => {
+            const sortKey = nextKey as NonNullable<IdeaListFilters["sort_by"]>;
+            setFilters((prev) => {
+              const isSameColumn = prev.sort_by === sortKey;
+              const defaultOrder: "asc" | "desc" =
+                sortKey === "score" || sortKey === "submitted_at" || sortKey === "created_at"
+                  ? "desc"
+                  : "asc";
+              return {
+                ...prev,
+                page: 1,
+                sort_by: sortKey,
+                sort_order: isSameColumn
+                  ? prev.sort_order === "asc"
+                    ? "desc"
+                    : "asc"
+                  : defaultOrder,
+              };
+            });
+          }}
           emptyTitle="No matching ideas"
           emptyDescription="Adjust your search or filters, or submit a new innovation idea."
           emptyAction={

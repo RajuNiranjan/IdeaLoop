@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useDispatch } from "react-redux";
 import { AlertCircle, Loader2 } from "lucide-react";
 
+import { BrandMark } from "@/components/brand/brand-logo";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { authService } from "@/services/auth.service";
@@ -51,8 +52,8 @@ function CallbackHandler() {
 
   if (error) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-background px-4">
-        <Card className="w-full max-w-md border-red-200">
+      <div className="flex min-h-screen items-center justify-center px-4">
+        <Card variant="aura" className="w-full max-w-md border-red-500/25">
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-destructive">
               <AlertCircle className="h-5 w-5" />
@@ -71,9 +72,12 @@ function CallbackHandler() {
   }
 
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center gap-3 bg-background px-4 text-center">
-      <Loader2 className="h-8 w-8 animate-spin text-primary" />
-      <p className="text-sm font-medium text-foreground">Completing secure sign-in...</p>
+    <div className="flex min-h-screen flex-col items-center justify-center gap-4 px-4 text-center">
+      <BrandMark size="lg" className="animate-pulse" />
+      <div className="flex items-center gap-2 text-sm font-medium text-foreground">
+        <Loader2 className="h-4 w-4 animate-spin text-primary" />
+        Completing secure sign-in...
+      </div>
       <p className="text-xs text-muted-foreground">
         Verifying your corporate session and loading workspace permissions.
       </p>
@@ -85,7 +89,7 @@ export default function OAuthCallbackPage() {
   return (
     <Suspense
       fallback={
-        <div className="flex min-h-screen items-center justify-center bg-background text-sm text-muted-foreground">
+        <div className="flex min-h-screen items-center justify-center text-sm text-muted-foreground">
           Completing sign-in...
         </div>
       }

@@ -73,14 +73,18 @@ export default function ProfilePage() {
       />
 
       <div className="grid gap-6 md:grid-cols-3">
-        <Card>
-          <CardContent className="flex flex-col items-center p-6 text-center space-y-3">
-            <Avatar className="h-20 w-20">
+        <Card variant="aura">
+          <CardContent className="flex flex-col items-center p-7 text-center space-y-4">
+            <Avatar className="h-24 w-24 border-2 border-white/20 shadow-lg">
               <AvatarImage src={user.profile_picture ?? undefined} alt={user.full_name} />
-              <AvatarFallback className="text-lg">{initials}</AvatarFallback>
+              <AvatarFallback className="bg-primary/15 text-xl font-bold text-primary">
+                {initials}
+              </AvatarFallback>
             </Avatar>
-            <div>
-              <h2 className="text-lg font-semibold text-foreground">{user.full_name}</h2>
+            <div className="space-y-1">
+              <h2 className="font-display text-xl font-bold tracking-tight text-foreground">
+                {user.full_name}
+              </h2>
               <p className="text-xs text-muted-foreground">{user.email}</p>
             </div>
             <div className="flex flex-wrap justify-center gap-2">
@@ -90,7 +94,7 @@ export default function ProfilePage() {
               </Badge>
               {user.is_verified ? <Badge variant="info">Verified</Badge> : null}
             </div>
-            <div className="w-full border-t border-border pt-3 text-left text-xs text-muted-foreground space-y-1">
+            <div className="w-full border-t border-border/70 pt-4 text-left text-xs text-muted-foreground space-y-1.5">
               <p>Member since: {formatDateTime(user.created_at)}</p>
               <p>Last login: {formatDateTime(user.last_login_at)}</p>
             </div>

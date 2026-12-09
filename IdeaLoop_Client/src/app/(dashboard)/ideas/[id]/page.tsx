@@ -63,9 +63,10 @@ export default function IdeaDetailPage() {
   const isOwner = idea.submitted_by === user?.id;
   const isSuperAdmin = role === "SUPERADMIN";
   const canEdit = isOwner && USER_EDITABLE_STATUSES.has(idea.status);
-  const canDelete =
-    (isSuperAdmin && idea.status !== "IN_IMPLEMENTATION" && idea.status !== "COMPLETED") ||
-    (isOwner && USER_EDITABLE_STATUSES.has(idea.status));
+  const isDeleteLockedByStatus =
+    idea.status === "IN_IMPLEMENTATION" || idea.status === "COMPLETED";
+  const showDeleteButton =
+    isSuperAdmin || (isOwner && USER_EDITABLE_STATUSES.has(idea.status));
 
   const linkedProject = (implementationsQuery.data?.data ?? []).find(
     (p) => p.idea_id === idea.id
@@ -152,11 +153,21 @@ export default function IdeaDetailPage() {
                 </Link>
               </Button>
             ) : null}
-            {canDelete ? (
+            {showDeleteButton ? (
               <Button
                 variant="destructive"
                 size="sm"
-                onClick={() => setConfirmDeleteOpen(true)}
+                disabled={isDeleteLockedByStatus}
+                title={
+                  isDeleteLockedByStatus
+                    ? "Ideas in implementation or completed cannot be deleted"
+                    : "Delete idea"
+                }
+                onClick={() => {
+                  if (!isDeleteLockedByStatus) {
+                    setConfirmDeleteOpen(true);
+                  }
+                }}
               >
                 <Trash2 className="h-3.5 w-3.5" />
                 Delete

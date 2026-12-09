@@ -10,7 +10,8 @@ from fastapi.responses import JSONResponse
 
 from app.api.v1.router import api_router
 from app.core.config import settings
-from app.core.exceptions import register_exception_handlers
+from app.core.dependencies import SlidingWindowRateLimiter, get_client_ip
+from app.core.exceptions import RateLimitExceededError, register_exception_handlers
 from app.core.logging import configure_logging, get_logger, request_id_ctx
 from app.database.session import check_database_health, engine
 from app.schemas.common import HealthResponse, ReadinessResponse
@@ -38,6 +39,12 @@ async def lifespan(_app: FastAPI):
     logger.info("IdeaLoop AI backend shut down cleanly")
 
 
+_enable_docs = settings.DEBUG and settings.APP_ENV != "production"
+_global_rate_limiter = SlidingWindowRateLimiter(
+    max_requests=settings.RATE_LIMIT_GLOBAL_PER_MINUTE,
+    window_seconds=60,
+)
+
 app = FastAPI(
     title=settings.APP_NAME,
     version="1.0.0",
@@ -46,9 +53,9 @@ app = FastAPI(
         "with OAuth 2.0 (Google & Microsoft), AI Evaluation, Semantic Duplicate Detection, "
         "Improvement Suggestions, Approval Workflows, Implementation Tracking, and Business Impact Analytics."
     ),
-    docs_url="/docs",
-    redoc_url="/redoc",
-    openapi_url="/openapi.json",
+    docs_url="/docs" if _enable_docs else None,
+    redoc_url="/redoc" if _enable_docs else None,
+    openapi_url="/openapi.json" if _enable_docs else None,
     lifespan=lifespan,
 )
 
@@ -89,6 +96,22 @@ async def request_context_and_security_headers_middleware(
     req_id = request.headers.get("X-Request-ID") or str(uuid4())
     token = request_id_ctx.set(req_id)
     start = time.perf_counter()
+
+    if request.url.path.startswith(settings.API_V1_PREFIX):
+        try:
+            _global_rate_limiter.check(f"global:{get_client_ip(request)}")
+        except RateLimitExceededError as exc:
+            request_id_ctx.reset(token)
+            return JSONResponse(
+                status_code=exc.status_code,
+                content={
+                    "success": False,
+                    "message": exc.message,
+                    "errors": [],
+                    "error_code": exc.error_code,
+                },
+            )
+
     try:
         response: Response = await call_next(request)
     finally:
@@ -109,6 +132,12 @@ async def request_context_and_security_headers_middleware(
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["X-Frame-Options"] = "DENY"
     response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
+    response.headers["X-Permitted-Cross-Domain-Policies"] = "none"
+    if request.url.path.startswith(settings.API_V1_PREFIX):
+        response.headers["Cache-Control"] = "no-store"
+    if settings.APP_ENV == "production" or settings.COOKIE_SECURE:
+        response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
     return response
 
 

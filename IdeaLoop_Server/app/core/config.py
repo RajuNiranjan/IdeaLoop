@@ -110,6 +110,7 @@ class Settings(BaseSettings):
 
     # Security & Rate Limiting
     MAX_REQUEST_SIZE_BYTES: int = Field(default=2_097_152, ge=1024)
+    RATE_LIMIT_GLOBAL_PER_MINUTE: int = Field(default=120, ge=10)
     RATE_LIMIT_AUTH_PER_MINUTE: int = Field(default=30, ge=1)
     RATE_LIMIT_AI_PER_MINUTE: int = Field(default=15, ge=1)
 
@@ -197,6 +198,8 @@ class Settings(BaseSettings):
                 raise ValueError("A strong JWT_SECRET_KEY (>= 32 chars) is required in production.")
             if self.DEBUG:
                 raise ValueError("DEBUG must be false in production.")
+            if not self.COOKIE_SECURE:
+                raise ValueError("COOKIE_SECURE must be true in production.")
 
         return self
 

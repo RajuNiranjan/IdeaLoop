@@ -133,9 +133,9 @@ export function DuplicatesPanel({ idea }: { idea: Idea }) {
       {hasHighMatch ? (
         <div
           role="alert"
-          className="flex items-start gap-3 rounded-xl border border-amber-300 bg-amber-50 p-4 text-amber-900"
+          className="flex items-start gap-3 rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4 text-amber-800 dark:text-amber-200"
         >
-          <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-700" />
+          <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-600 dark:text-amber-300" />
           <div className="text-sm">
             <p className="font-semibold">Potential Duplicate Detected</p>
             <p className="text-xs">

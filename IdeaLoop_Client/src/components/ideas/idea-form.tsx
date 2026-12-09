@@ -189,17 +189,17 @@ export function IdeaForm({
 
           {mode === "create" && duplicateMatches !== null ? (
             duplicateMatches.length === 0 ? (
-              <div className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs text-emerald-800">
+              <div className="flex items-center gap-2 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-xs text-emerald-700 dark:text-emerald-300">
                 <CheckCircle2 className="h-4 w-4 shrink-0" />
                 <span>No similar or overlapping ideas detected. You are good to proceed!</span>
               </div>
             ) : (
               <div
                 role="alert"
-                className="space-y-2.5 rounded-lg border border-amber-300 bg-amber-50 p-3.5 text-amber-900"
+                className="space-y-2.5 rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4 text-amber-800 dark:text-amber-200"
               >
                 <div className="flex items-center gap-2 text-xs font-semibold">
-                  <AlertTriangle className="h-4 w-4 shrink-0 text-amber-700" />
+                  <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-300" />
                   <span>
                     Found {duplicateMatches.length} similar or overlapping idea(s)
                   </span>
@@ -208,7 +208,7 @@ export function IdeaForm({
                   {duplicateMatches.map((m) => (
                     <div
                       key={m.idea_id}
-                      className="rounded-md border border-amber-200 bg-white/80 p-2.5 text-xs space-y-1"
+                      className="rounded-xl border border-amber-500/20 bg-card/80 p-3 text-xs space-y-1"
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <Link

@@ -3,12 +3,14 @@
 import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
-import { AlertCircle, CheckCircle2, Lock, Sparkles } from "lucide-react";
+import { AlertCircle, CheckCircle2, Lock, Moon, Sparkles, Sun } from "lucide-react";
 
+import { BrandMark } from "@/components/brand/brand-logo";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { appConfig } from "@/config/app.config";
 import { useAuth } from "@/hooks/use-auth";
+import { useTheme } from "@/providers/theme-provider";
 import { authService } from "@/services/auth.service";
 
 const ERROR_MESSAGES: Record<string, string> = {
@@ -21,6 +23,7 @@ function LoginContent() {
   const { user, isAuthenticated, isInitializing, loginWithGoogle, loginWithMicrosoft } = useAuth();
   const router = useRouter();
   const searchParams = useSearchParams();
+  const { theme, toggleTheme } = useTheme();
   const [redirectingProvider, setRedirectingProvider] = useState<"google" | "microsoft" | null>(null);
 
   const ssoProvidersQuery = useQuery({
@@ -59,32 +62,52 @@ function LoginContent() {
   };
 
   return (
-    <div className="flex min-h-screen flex-col justify-center bg-gradient-to-br from-slate-50 via-blue-50/40 to-slate-100 px-4 py-12">
-      <div className="mx-auto w-full max-w-md space-y-6">
+    <div className="relative flex min-h-screen flex-col items-center justify-center overflow-hidden px-4 py-12">
+      {/* Corner Theme Switcher */}
+      <div className="absolute right-5 top-5 z-10">
+        <Button
+          type="button"
+          variant="outline"
+          size="icon"
+          onClick={toggleTheme}
+          aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+          className="h-9 w-9 rounded-full"
+        >
+          {theme === "dark" ? (
+            <Sun className="h-4 w-4 text-amber-400" />
+          ) : (
+            <Moon className="h-4 w-4 text-primary" />
+          )}
+        </Button>
+      </div>
+
+      <div className="relative z-10 mx-auto w-full max-w-md space-y-7">
         <div className="flex flex-col items-center text-center">
-          <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-primary text-lg font-bold text-primary-foreground shadow-md">
-            IL
+          <BrandMark size="lg" className="mb-4 shadow-lg" />
+          <div className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card/70 px-3 py-1 text-[11px] font-medium text-muted-foreground backdrop-blur-md">
+            <Sparkles className="h-3 w-3 text-primary" />
+            InnovateX 2026 · AI Innovation Engine
           </div>
-          <h1 className="text-2xl font-bold tracking-tight text-foreground">
+          <h1 className="mt-3 font-display text-3xl font-bold tracking-tight text-foreground">
             {appConfig.appName}
           </h1>
           <p className="mt-1.5 text-sm text-muted-foreground">
-            InnovateX 2026 – Enterprise AI Employee Innovation Management
+            Enterprise AI-powered idea evaluation, duplicate intelligence, and impact tracking.
           </p>
         </div>
 
-        <Card className="border-border/80 shadow-lg">
-          <CardHeader className="space-y-1 text-center">
+        <Card variant="aura" className="shadow-2xl">
+          <CardHeader className="space-y-1.5 text-center">
             <CardTitle className="text-xl">Sign in to your workspace</CardTitle>
             <CardDescription>
               Use your corporate Google or Microsoft identity to submit, evaluate, and track ideas.
             </CardDescription>
           </CardHeader>
-          <CardContent className="space-y-4">
+          <CardContent className="space-y-5">
             {errorMessage ? (
               <div
                 role="alert"
-                className="flex items-start gap-2.5 rounded-lg border border-red-200 bg-red-50 px-3.5 py-3 text-sm text-red-700"
+                className="flex items-start gap-2.5 rounded-2xl border border-red-500/25 bg-red-500/10 px-4 py-3 text-sm text-red-600 dark:text-red-300"
               >
                 <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
                 <span>{errorMessage}</span>
@@ -147,19 +170,19 @@ function LoginContent() {
               {!googleEnabled && !microsoftEnabled && !ssoProvidersQuery.isLoading ? (
                 <div
                   role="alert"
-                  className="rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-3 text-center text-sm text-amber-800"
+                  className="rounded-2xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-center text-sm text-amber-700 dark:text-amber-300"
                 >
                   All SSO providers are currently disabled by your Super Admin.
                 </div>
               ) : null}
             </div>
 
-            <div className="space-y-2 rounded-lg bg-secondary/60 p-3.5 text-xs text-muted-foreground">
-              <div className="flex items-center gap-2 font-medium text-foreground">
+            <div className="space-y-2 rounded-2xl border border-border/70 bg-secondary/45 p-4 text-xs text-muted-foreground">
+              <div className="flex items-center gap-2 font-semibold text-foreground">
                 <Lock className="h-3.5 w-3.5 text-primary" />
                 Enterprise Single Sign-On
               </div>
-              <ul className="space-y-1 pl-5 list-disc">
+              <ul className="list-disc space-y-1 pl-5">
                 <li>Passwordless OAuth 2.0 / OIDC verification</li>
                 <li>HttpOnly session cookies with automatic rotation</li>
                 <li>Role-based workspace permissions enforced server-side</li>
@@ -168,12 +191,12 @@ function LoginContent() {
           </CardContent>
         </Card>
 
-        <div className="flex items-center justify-center gap-4 text-xs text-muted-foreground">
-          <span className="inline-flex items-center gap-1">
+        <div className="flex items-center justify-center gap-5 text-xs text-muted-foreground">
+          <span className="inline-flex items-center gap-1.5">
             <Sparkles className="h-3.5 w-3.5 text-primary" /> AI Evaluation
           </span>
-          <span className="inline-flex items-center gap-1">
-            <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" /> Impact Tracking
+          <span className="inline-flex items-center gap-1.5">
+            <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" /> Impact Tracking
           </span>
         </div>
       </div>
@@ -185,7 +208,7 @@ export default function LoginPage() {
   return (
     <Suspense
       fallback={
-        <div className="flex min-h-screen items-center justify-center bg-background text-sm text-muted-foreground">
+        <div className="flex min-h-screen items-center justify-center text-sm text-muted-foreground">
           Loading sign-in options...
         </div>
       }
