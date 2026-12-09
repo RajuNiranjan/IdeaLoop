@@ -25,13 +25,13 @@ import type { IdeaEvaluation } from "@/types/evaluation";
 import type { IdeaListItem } from "@/types/idea";
 
 const STATUS_COLORS = [
-  "#0284c7",
-  "#d97706",
-  "#ea580c",
+  "#ff5a26",
+  "#161618",
+  "#f59e0b",
+  "#10b981",
+  "#6e6e77",
+  "#ff8259",
   "#059669",
-  "#64748b",
-  "#2563eb",
-  "#16a34a",
   "#dc2626",
 ];
 
@@ -139,12 +139,12 @@ export function DashboardCharts({
                 <YAxis allowDecimals={false} tick={{ fontSize: 11 }} />
                 <Tooltip />
                 <Legend />
-                <Bar dataKey="count" name="Total Ideas" fill="#2563eb" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="count" name="Total Ideas" fill="#ff5a26" radius={[6, 6, 0, 0]} />
                 <Bar
                   dataKey="approved_count"
                   name="Approved"
-                  fill="#059669"
-                  radius={[4, 4, 0, 0]}
+                  fill="#161618"
+                  radius={[6, 6, 0, 0]}
                 />
               </BarChart>
             </ResponsiveContainer>
@@ -172,8 +172,8 @@ export function DashboardCharts({
                   type="monotone"
                   dataKey="submissions"
                   name="Ideas Submitted"
-                  stroke="#2563eb"
-                  fill="#dbeafe"
+                  stroke="#ff5a26"
+                  fill="#fff1ec"
                 />
               </AreaChart>
             </ResponsiveContainer>
@@ -201,8 +201,8 @@ export function DashboardCharts({
                 <YAxis tick={{ fontSize: 11 }} />
                 <Tooltip />
                 <Legend />
-                <Bar dataKey="Planned" fill="#6366f1" radius={[4, 4, 0, 0]} />
-                <Bar dataKey="Realised" fill="#10b981" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="Planned" fill="#161618" radius={[6, 6, 0, 0]} />
+                <Bar dataKey="Realised" fill="#ff5a26" radius={[6, 6, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           )}

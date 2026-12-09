@@ -18,7 +18,7 @@ class EmbeddingService:
     ) -> None:
         self.session = session
         self.idea_repo = IdeaRepository(session)
-        self.ai_client = ai_client or OpenAIClientWrapper()
+        self._custom_ai_client = ai_client
 
     @staticmethod
     def build_embedding_text(idea: Idea) -> str:
@@ -42,7 +42,8 @@ class EmbeddingService:
         if existing is not None and existing.content_hash == content_hash:
             return existing
 
-        vector, model_used = await self.ai_client.create_embedding(text)
+        ai_client = self._custom_ai_client or await OpenAIClientWrapper.for_session(self.session)
+        vector, model_used = await ai_client.create_embedding(text)
         record = await self.idea_repo.upsert_embedding(
             idea_id=idea.id,
             embedding=vector,

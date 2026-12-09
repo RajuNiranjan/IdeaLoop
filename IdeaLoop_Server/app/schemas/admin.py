@@ -42,8 +42,12 @@ class AppConfigResponse(BaseModel):
 
 
 class AIConfigUpdate(BaseModel):
+    ai_enabled: bool | None = None
+    active_provider: str | None = Field(default=None, min_length=2, max_length=50)
+    base_url: str | None = Field(default=None, max_length=500)
     evaluation_model: str | None = Field(default=None, min_length=2, max_length=100)
     embedding_model: str | None = Field(default=None, min_length=2, max_length=100)
     similarity_high_threshold: float | None = Field(default=None, ge=0.0, le=1.0)
     similarity_medium_threshold: float | None = Field(default=None, ge=0.0, le=1.0)
     weights: dict[str, float] | None = None
+    auto_ai_on_submit: bool | None = None

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ShieldCheck, Sliders } from "lucide-react";
 import { toast } from "sonner";
@@ -14,26 +14,104 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Select } from "@/components/ui/select";
 import { PERMISSIONS } from "@/lib/permissions";
 import { formatDateTime } from "@/lib/utils";
 import { getErrorMessage } from "@/services/api/error-handler";
 import { userService } from "@/services/user.service";
 import type { AuditLogEntry } from "@/types/user";
 
+const AI_PROVIDER_PRESETS: Record<
+  string,
+  { label: string; baseUrl: string; evalModel: string; embedModel: string }
+> = {
+  gemini: {
+    label: "Google Gemini (AI Studio)",
+    baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai/",
+    evalModel: "gemini-3.5-flash-lite",
+    embedModel: "gemini-embedding-001",
+  },
+  openai: {
+    label: "OpenAI",
+    baseUrl: "https://api.openai.com/v1",
+    evalModel: "gpt-4o-mini",
+    embedModel: "text-embedding-3-small",
+  },
+  claude: {
+    label: "Anthropic Claude (OpenRouter / Proxy)",
+    baseUrl: "https://openrouter.ai/api/v1",
+    evalModel: "anthropic/claude-3.5-sonnet",
+    embedModel: "openai/text-embedding-3-small",
+  },
+  groq: {
+    label: "Groq",
+    baseUrl: "https://api.groq.com/openai/v1",
+    evalModel: "llama-3.3-70b-versatile",
+    embedModel: "gemini-embedding-001",
+  },
+  ollama: {
+    label: "Ollama (Local)",
+    baseUrl: "http://host.docker.internal:11434/v1",
+    evalModel: "llama3.1",
+    embedModel: "nomic-embed-text",
+  },
+  custom: {
+    label: "Custom OpenAI-Compatible",
+    baseUrl: "",
+    evalModel: "gemini-3.5-flash-lite",
+    embedModel: "gemini-embedding-001",
+  },
+};
+
 export default function AdminPage() {
   const queryClient = useQueryClient();
   const [auditPage, setAuditPage] = useState(1);
   const [actionFilter, setActionFilter] = useState("");
 
-  const [evalModel, setEvalModel] = useState("gpt-4o-mini");
-  const [embeddingModel, setEmbeddingModel] = useState("text-embedding-3-small");
+  const [aiEnabled, setAiEnabled] = useState(true);
+  const [activeProvider, setActiveProvider] = useState("gemini");
+  const [baseUrl, setBaseUrl] = useState(
+    "https://generativelanguage.googleapis.com/v1beta/openai/"
+  );
+  const [evalModel, setEvalModel] = useState("gemini-3.5-flash-lite");
+  const [embeddingModel, setEmbeddingModel] = useState("gemini-embedding-001");
   const [highThreshold, setHighThreshold] = useState("0.82");
   const [mediumThreshold, setMediumThreshold] = useState("0.65");
+  const [autoAiOnSubmit, setAutoAiOnSubmit] = useState(false);
 
   const configsQuery = useQuery({
     queryKey: ["admin", "configs"],
     queryFn: () => userService.getConfigs(),
   });
+
+  useEffect(() => {
+    const aiCfg = (configsQuery.data ?? []).find((c) => c.key === "ai_settings")?.value;
+    if (!aiCfg) return;
+    if (typeof aiCfg.ai_enabled === "boolean") setAiEnabled(aiCfg.ai_enabled);
+    if (typeof aiCfg.active_provider === "string") setActiveProvider(aiCfg.active_provider);
+    if (typeof aiCfg.base_url === "string") setBaseUrl(aiCfg.base_url);
+    if (typeof aiCfg.evaluation_model === "string") setEvalModel(aiCfg.evaluation_model);
+    if (typeof aiCfg.embedding_model === "string") setEmbeddingModel(aiCfg.embedding_model);
+    if (typeof aiCfg.similarity_high_threshold === "number") {
+      setHighThreshold(String(aiCfg.similarity_high_threshold));
+    }
+    if (typeof aiCfg.similarity_medium_threshold === "number") {
+      setMediumThreshold(String(aiCfg.similarity_medium_threshold));
+    }
+    if (typeof aiCfg.auto_ai_on_submit === "boolean") {
+      setAutoAiOnSubmit(aiCfg.auto_ai_on_submit);
+    }
+  }, [configsQuery.data]);
+
+  const handleProviderChange = (provider: string) => {
+    setActiveProvider(provider);
+    const preset = AI_PROVIDER_PRESETS[provider];
+    if (preset && provider !== "custom") {
+      setBaseUrl(preset.baseUrl);
+      setEvalModel(preset.evalModel);
+      setEmbeddingModel(preset.embedModel);
+    }
+  };
 
   const auditQuery = useQuery({
     queryKey: ["admin", "audit-logs", auditPage, actionFilter],
@@ -48,10 +126,14 @@ export default function AdminPage() {
   const updateAiMutation = useMutation({
     mutationFn: () =>
       userService.updateAIConfig({
+        ai_enabled: aiEnabled,
+        active_provider: activeProvider,
+        base_url: baseUrl.trim(),
         evaluation_model: evalModel.trim(),
         embedding_model: embeddingModel.trim(),
         similarity_high_threshold: Number(highThreshold),
         similarity_medium_threshold: Number(mediumThreshold),
+        auto_ai_on_submit: autoAiOnSubmit,
       }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["admin"] });
@@ -114,7 +196,48 @@ export default function AdminPage() {
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
+              <label className="flex items-start gap-3 rounded-lg border border-border bg-secondary/30 p-3 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={aiEnabled}
+                  onChange={(e) => setAiEnabled(e.target.checked)}
+                  className="mt-1 h-4 w-4 rounded border-border accent-primary"
+                />
+                <div className="space-y-0.5">
+                  <span className="text-sm font-medium text-foreground">
+                    Enable AI Features Globally
+                  </span>
+                  <p className="text-xs text-muted-foreground">
+                    Master switch for AI Evaluation, Duplicate Embeddings, and Improvement
+                    Suggestions across the platform.
+                  </p>
+                </div>
+              </label>
+
               <div className="grid gap-3 sm:grid-cols-2">
+                <div className="space-y-1">
+                  <Label htmlFor="ai-provider">Active AI Provider</Label>
+                  <Select
+                    id="ai-provider"
+                    value={activeProvider}
+                    onChange={(e) => handleProviderChange(e.target.value)}
+                  >
+                    {Object.entries(AI_PROVIDER_PRESETS).map(([key, preset]) => (
+                      <option key={key} value={key}>
+                        {preset.label}
+                      </option>
+                    ))}
+                  </Select>
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor="ai-base-url">Provider Base URL</Label>
+                  <Input
+                    id="ai-base-url"
+                    placeholder="https://api.openai.com/v1"
+                    value={baseUrl}
+                    onChange={(e) => setBaseUrl(e.target.value)}
+                  />
+                </div>
                 <div className="space-y-1">
                   <Label htmlFor="ai-eval-model">Evaluation Model</Label>
                   <Input
@@ -156,6 +279,25 @@ export default function AdminPage() {
                   />
                 </div>
               </div>
+              <label className="flex items-start gap-3 rounded-lg border border-border bg-secondary/30 p-3 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={autoAiOnSubmit}
+                  onChange={(e) => setAutoAiOnSubmit(e.target.checked)}
+                  className="mt-1 h-4 w-4 rounded border-border accent-primary"
+                />
+                <div className="space-y-0.5">
+                  <span className="text-sm font-medium text-foreground">
+                    Auto-run AI Pipeline on Idea Submit
+                  </span>
+                  <p className="text-xs text-muted-foreground">
+                    When enabled, submitting an idea automatically triggers AI Evaluation,
+                    Duplicate Detection, and Improvement Suggestions in the background. When
+                    disabled, users/admins trigger them manually.
+                  </p>
+                </div>
+              </label>
+
               <Button
                 size="sm"
                 isLoading={updateAiMutation.isPending}

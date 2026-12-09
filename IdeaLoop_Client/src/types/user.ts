@@ -77,9 +77,13 @@ export interface AppConfigItem {
 }
 
 export interface AIConfigUpdateRequest {
+  ai_enabled?: boolean;
+  active_provider?: string;
+  base_url?: string;
   evaluation_model?: string;
   embedding_model?: string;
   similarity_high_threshold?: number;
   similarity_medium_threshold?: number;
   weights?: Record<string, number>;
+  auto_ai_on_submit?: boolean;
 }

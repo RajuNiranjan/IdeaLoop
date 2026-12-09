@@ -64,9 +64,9 @@ export function Sidebar() {
             href={item.href}
             onClick={() => dispatch(setMobileNavOpen(false))}
             className={cn(
-              "flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
+              "flex items-center gap-3 rounded-full px-3.5 py-2 text-sm font-medium transition-all",
               isActive
-                ? "bg-accent text-accent-foreground"
+                ? "bg-ink text-ink-foreground shadow-xs"
                 : "text-muted-foreground hover:bg-secondary hover:text-foreground",
               collapsed && "justify-center px-2"
             )}
@@ -82,16 +82,16 @@ export function Sidebar() {
 
   return (
     <>
-      {/* Desktop Sidebar */}
+      {/* Desktop Compact Rail Sidebar */}
       <aside
         className={cn(
-          "hidden border-r border-border bg-card lg:flex lg:flex-col transition-all duration-200",
-          sidebarCollapsed ? "lg:w-16" : "lg:w-64"
+          "hidden border-r border-border/80 bg-card/90 backdrop-blur-sm lg:flex lg:flex-col transition-all duration-200",
+          sidebarCollapsed ? "lg:w-16" : "lg:w-60"
         )}
       >
-        <div className="flex h-16 items-center justify-between border-b border-border px-4">
+        <div className="flex h-16 items-center justify-between border-b border-border/80 px-3.5">
           <Link href="/dashboard" className="flex items-center gap-2.5 overflow-hidden">
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground font-bold">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#ff6b3d] to-[#e04414] text-white font-bold shadow-sm">
               IL
             </div>
             {!sidebarCollapsed ? (
@@ -110,7 +110,7 @@ export function Sidebar() {
             size="icon"
             aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
             onClick={() => dispatch(toggleSidebar())}
-            className="h-7 w-7"
+            className="h-7 w-7 rounded-full"
           >
             {sidebarCollapsed ? (
               <ChevronRight className="h-4 w-4" />

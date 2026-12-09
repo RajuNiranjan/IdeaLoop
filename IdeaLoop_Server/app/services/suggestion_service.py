@@ -24,7 +24,7 @@ class SuggestionService:
         self.session = session
         self.idea_repo = IdeaRepository(session)
         self.eval_repo = EvaluationRepository(session)
-        self.engine = ImprovementEngine(ai_client or OpenAIClientWrapper())
+        self._custom_ai_client = ai_client
         self.audit_service = AuditService(session)
 
     async def generate_suggestions(
@@ -43,7 +43,8 @@ class SuggestionService:
                 "Only the idea submitter or an administrator can generate AI improvement suggestions"
             )
 
-        result = await self.engine.generate_suggestions(
+        ai_client = self._custom_ai_client or await OpenAIClientWrapper.for_session(self.session)
+        result = await ImprovementEngine(ai_client).generate_suggestions(
             idea_code=idea.idea_code,
             title=idea.title,
             department=idea.department,

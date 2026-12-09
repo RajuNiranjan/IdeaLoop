@@ -19,11 +19,35 @@ class OpenAIClientWrapper:
     """Wrapper over OpenAI AsyncOpenAI SDK ensuring safe error handling and schema validation."""
 
     def __init__(
-        self, api_key: str | None = None, base_url: str | None = None
+        self,
+        api_key: str | None = None,
+        base_url: str | None = None,
+        default_model: str | None = None,
+        default_embedding_model: str | None = None,
     ) -> None:
         self._api_key = api_key if api_key is not None else settings.OPENAI_API_KEY
         self._base_url = base_url if base_url is not None else settings.OPENAI_BASE_URL
+        self._default_model = default_model
+        self._default_embedding_model = default_embedding_model
         self._client: AsyncOpenAI | None = None
+
+    @classmethod
+    async def for_session(cls, session) -> "OpenAIClientWrapper":
+        """Build an AI client honoring SUPERADMIN runtime ai_settings."""
+        from app.services.admin_service import get_runtime_ai_settings
+
+        cfg = await get_runtime_ai_settings(session)
+        if not cfg.get("ai_enabled", True):
+            raise ExternalServiceUnavailableError(
+                "AI features are currently disabled by an administrator."
+            )
+        return cls(
+            base_url=str(cfg.get("base_url") or ""),
+            default_model=str(cfg.get("evaluation_model") or settings.OPENAI_MODEL),
+            default_embedding_model=str(
+                cfg.get("embedding_model") or settings.OPENAI_EMBEDDING_MODEL
+            ),
+        )
 
     def _get_client(self) -> AsyncOpenAI:
         if not self._api_key or not self._api_key.strip():
@@ -66,7 +90,7 @@ class OpenAIClientWrapper:
     ) -> tuple[T, str]:
         """Call chat completions with JSON output and validate against a Pydantic v2 schema."""
         client = self._get_client()
-        target_model = model or settings.OPENAI_MODEL
+        target_model = model or self._default_model or settings.OPENAI_MODEL
 
         try:
             completion = await client.chat.completions.create(
@@ -110,7 +134,7 @@ class OpenAIClientWrapper:
     ) -> tuple[list[float], str]:
         """Generate a vector embedding for semantic similarity detection."""
         client = self._get_client()
-        target_model = model or settings.OPENAI_EMBEDDING_MODEL
+        target_model = model or self._default_embedding_model or settings.OPENAI_EMBEDDING_MODEL
 
         try:
             response = await client.embeddings.create(

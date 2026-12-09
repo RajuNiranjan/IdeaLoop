@@ -3,7 +3,7 @@
 from typing import Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query, Request, status
+from fastapi import APIRouter, BackgroundTasks, Depends, Query, Request, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.dependencies import get_client_ip, get_db, require_permission
@@ -17,6 +17,8 @@ from app.schemas.idea import (
     IdeaResponse,
     IdeaUpdate,
 )
+from app.services.admin_service import is_auto_ai_on_submit_enabled
+from app.services.ai_pipeline_service import run_auto_ai_pipeline
 from app.services.idea_service import IdeaService
 from app.utils.enums import IdeaStatus
 from app.utils.pagination import PaginationParams, build_pagination_meta, get_pagination_params
@@ -33,6 +35,7 @@ router = APIRouter(prefix="/ideas", tags=["Ideas"])
 async def create_idea(
     request: Request,
     payload: IdeaCreate,
+    background_tasks: BackgroundTasks,
     current_user: User = Depends(require_permission(Permission.IDEA_CREATE)),
     db: AsyncSession = Depends(get_db),
 ) -> APIResponse[IdeaResponse]:
@@ -42,9 +45,14 @@ async def create_idea(
         submitter=current_user,
         ip_address=get_client_ip(request),
     )
+    auto_ai_enabled = await is_auto_ai_on_submit_enabled(db)
+    if auto_ai_enabled:
+        background_tasks.add_task(run_auto_ai_pipeline, idea.id, current_user.id)
+
     return APIResponse(
         message="Idea created successfully",
         data=IdeaResponse.model_validate(idea),
+        meta={"auto_ai_on_submit": auto_ai_enabled},
     )
 
 

@@ -82,17 +82,53 @@ export function KPIGrid({ overview, impact }: KPIGridProps) {
 
   return (
     <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-      {cards.map((card) => {
+      {cards.map((card, index) => {
         const Icon = card.icon;
+        const isHero = index === 0;
         return (
-          <Card key={card.label}>
+          <Card
+            key={card.label}
+            className={
+              isHero
+                ? "border-0 bg-gradient-to-br from-[#ff6b3d] to-[#e04414] text-white shadow-[0_8px_24px_rgba(255,90,38,0.28)]"
+                : undefined
+            }
+          >
             <CardContent className="flex items-start justify-between p-5">
               <div className="space-y-1">
-                <p className="text-xs font-medium text-muted-foreground">{card.label}</p>
-                <p className="text-2xl font-bold tracking-tight text-foreground">{card.value}</p>
-                <p className="text-xs text-muted-foreground">{card.subtext}</p>
+                <p
+                  className={
+                    isHero
+                      ? "text-xs font-medium text-white/85"
+                      : "text-xs font-medium text-muted-foreground"
+                  }
+                >
+                  {card.label}
+                </p>
+                <p
+                  className={
+                    isHero
+                      ? "text-3xl font-bold tracking-tight text-white tabular-nums"
+                      : "text-2xl font-bold tracking-tight text-foreground tabular-nums"
+                  }
+                >
+                  {card.value}
+                </p>
+                <p
+                  className={
+                    isHero ? "text-xs text-white/80" : "text-xs text-muted-foreground"
+                  }
+                >
+                  {card.subtext}
+                </p>
               </div>
-              <div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${card.tone}`}>
+              <div
+                className={
+                  isHero
+                    ? "flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/20 text-white"
+                    : `flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${card.tone}`
+                }
+              >
                 <Icon className="h-4 w-4" />
               </div>
             </CardContent>

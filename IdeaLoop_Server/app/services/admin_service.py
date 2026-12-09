@@ -1,5 +1,7 @@
 """Application & AI configuration management service (SUPERADMIN only)."""
 
+from typing import Any
+
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -9,6 +11,35 @@ from app.models.user import User
 from app.schemas.admin import AIConfigUpdate, AppConfigUpdate
 from app.services.audit_service import AuditService
 from app.utils.enums import AuditAction, Role
+
+
+async def get_runtime_ai_settings(session: AsyncSession) -> dict[str, Any]:
+    """Return effective AI settings from AppConfiguration merged with .env defaults."""
+    from app.core.config import settings
+
+    defaults: dict[str, Any] = {
+        "ai_enabled": True,
+        "auto_ai_on_submit": False,
+        "active_provider": "gemini" if "generativelanguage.googleapis.com" in settings.OPENAI_BASE_URL else "openai",
+        "base_url": settings.OPENAI_BASE_URL,
+        "evaluation_model": settings.OPENAI_MODEL,
+        "embedding_model": settings.OPENAI_EMBEDDING_MODEL,
+    }
+    res = await session.execute(
+        select(AppConfiguration).where(AppConfiguration.key == "ai_settings")
+    )
+    record = res.scalar_one_or_none()
+    if record is not None and isinstance(record.value, dict):
+        for key in defaults:
+            if key in record.value and record.value[key] is not None:
+                defaults[key] = record.value[key]
+    return defaults
+
+
+async def is_auto_ai_on_submit_enabled(session: AsyncSession) -> bool:
+    """Return whether SUPERADMIN enabled automatic AI processing on idea submission."""
+    cfg = await get_runtime_ai_settings(session)
+    return bool(cfg.get("ai_enabled", True) and cfg.get("auto_ai_on_submit", False))
 
 
 class AdminConfigService:

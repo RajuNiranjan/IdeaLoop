@@ -46,9 +46,9 @@ class DuplicateService:
     ) -> None:
         self.session = session
         self.idea_repo = IdeaRepository(session)
-        self.ai_client = ai_client or OpenAIClientWrapper()
-        self.embedding_service = EmbeddingService(session, self.ai_client)
-        self.duplicate_engine = DuplicateEngine(self.ai_client)
+        self._custom_ai_client = ai_client
+        self.embedding_service = EmbeddingService(session, ai_client)
+        self.duplicate_engine = DuplicateEngine(ai_client or OpenAIClientWrapper())
         self.audit_service = AuditService(session)
         self.notification_service = NotificationService(session)
 
@@ -108,7 +108,8 @@ class DuplicateService:
 
                 if explanation is None and settings.is_openai_configured:
                     try:
-                        ai_expl = await self.duplicate_engine.explain_overlap(
+                        ai_client = self._custom_ai_client or await OpenAIClientWrapper.for_session(self.session)
+                        ai_expl = await DuplicateEngine(ai_client).explain_overlap(
                             source_title=idea.title,
                             source_department=idea.department,
                             source_description=idea.description,

@@ -25,7 +25,7 @@ class EvaluationService:
         self.session = session
         self.idea_repo = IdeaRepository(session)
         self.eval_repo = EvaluationRepository(session)
-        self.engine = EvaluationEngine(ai_client or OpenAIClientWrapper())
+        self._custom_ai_client = ai_client
         self.audit_service = AuditService(session)
         self.notification_service = NotificationService(session)
 
@@ -46,7 +46,8 @@ class EvaluationService:
                 "Only the idea submitter or an administrator can trigger AI evaluation"
             )
 
-        result = await self.engine.evaluate(
+        ai_client = self._custom_ai_client or await OpenAIClientWrapper.for_session(self.session)
+        result = await EvaluationEngine(ai_client).evaluate(
             idea_code=idea.idea_code,
             title=idea.title,
             department=idea.department,
