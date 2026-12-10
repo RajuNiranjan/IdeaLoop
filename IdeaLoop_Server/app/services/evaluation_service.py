@@ -2,11 +2,13 @@
 
 from uuid import UUID
 
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.ai.client import OpenAIClientWrapper
 from app.ai.evaluation_engine import EvaluationEngine
 from app.core.exceptions import AuthorizationError, NotFoundError
+from app.models.app_config import AppConfiguration
 from app.models.idea_evaluation import IdeaEvaluation
 from app.models.user import User
 from app.repositories.evaluation_repository import EvaluationRepository
@@ -46,6 +48,21 @@ class EvaluationService:
                 "Only the idea submitter or an administrator can trigger AI evaluation"
             )
 
+        cfg_res = await self.session.execute(
+            select(AppConfiguration).where(AppConfiguration.key == "evaluation_weights")
+        )
+        cfg = cfg_res.scalar_one_or_none()
+        custom_weights = (
+            cfg.value
+            if cfg
+            and isinstance(cfg.value, dict)
+            and all(
+                k in cfg.value
+                for k in ("feasibility", "business_impact", "cost_effort", "strategic_alignment")
+            )
+            else None
+        )
+
         ai_client = self._custom_ai_client or await OpenAIClientWrapper.for_session(self.session)
         result = await EvaluationEngine(ai_client).evaluate(
             idea_code=idea.idea_code,
@@ -53,6 +70,7 @@ class EvaluationService:
             department=idea.department,
             description=idea.description,
             expected_impact=idea.expected_impact,
+            weights=custom_weights,
         )
 
         evaluation = IdeaEvaluation(
@@ -62,11 +80,13 @@ class EvaluationService:
             business_impact_score=result.output.business_impact_score,
             cost_effort_score=result.output.cost_effort_score,
             strategic_alignment_score=result.output.strategic_alignment_score,
+            innovation_score=result.output.innovation_score,
             overall_score=result.overall_score,
             feasibility_rationale=result.output.feasibility_rationale,
             business_impact_rationale=result.output.business_impact_rationale,
             cost_effort_rationale=result.output.cost_effort_rationale,
             strategic_alignment_rationale=result.output.strategic_alignment_rationale,
+            innovation_rationale=result.output.innovation_rationale,
             strengths=result.output.strengths,
             weaknesses=result.output.weaknesses,
             risks=result.output.risks,

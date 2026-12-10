@@ -39,12 +39,14 @@ class IdeaEvaluation(Base, UUIDPrimaryKeyMixin):
     business_impact_score: Mapped[float] = mapped_column(Float, nullable=False)
     cost_effort_score: Mapped[float] = mapped_column(Float, nullable=False)
     strategic_alignment_score: Mapped[float] = mapped_column(Float, nullable=False)
+    innovation_score: Mapped[float | None] = mapped_column(Float, nullable=True)
     overall_score: Mapped[float] = mapped_column(Float, nullable=False)
 
     feasibility_rationale: Mapped[str] = mapped_column(Text, nullable=False)
     business_impact_rationale: Mapped[str] = mapped_column(Text, nullable=False)
     cost_effort_rationale: Mapped[str] = mapped_column(Text, nullable=False)
     strategic_alignment_rationale: Mapped[str] = mapped_column(Text, nullable=False)
+    innovation_rationale: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     strengths: Mapped[list[str]] = mapped_column(JSONType, nullable=False, default=list)
     weaknesses: Mapped[list[str]] = mapped_column(JSONType, nullable=False, default=list)

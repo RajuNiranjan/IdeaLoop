@@ -12,11 +12,13 @@ class AIEvaluationOutput(BaseModel):
     business_impact_score: float = Field(..., ge=0.0, le=10.0)
     cost_effort_score: float = Field(..., ge=0.0, le=10.0)
     strategic_alignment_score: float = Field(..., ge=0.0, le=10.0)
+    innovation_score: float = Field(default=0.0, ge=0.0, le=10.0)
 
     feasibility_rationale: str = Field(..., min_length=10)
     business_impact_rationale: str = Field(..., min_length=10)
     cost_effort_rationale: str = Field(..., min_length=10)
     strategic_alignment_rationale: str = Field(..., min_length=10)
+    innovation_rationale: str = Field(default="")
 
     strengths: list[str] = Field(default_factory=list)
     weaknesses: list[str] = Field(default_factory=list)

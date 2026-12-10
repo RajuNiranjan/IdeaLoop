@@ -57,6 +57,12 @@ export default function SuperAdminPage() {
   const [aiEnabled, setAiEnabled] = useState(true);
   const [autoAiOnSubmit, setAutoAiOnSubmit] = useState(false);
   const [painAreaEnabled, setPainAreaEnabled] = useState(false);
+  const [evalWeights, setEvalWeights] = useState({
+    feasibility: 0.25,
+    business_impact: 0.35,
+    cost_effort: 0.20,
+    strategic_alignment: 0.20,
+  });
   const [orchestrationStrategy, setOrchestrationStrategy] = useState<
     "fallback" | "multi_provider" | "primary_only"
   >("fallback");
@@ -143,6 +149,16 @@ export default function SuperAdminPage() {
       setPainAreaEnabled(next);
       toast.success(`Pain Area field ${next ? "enabled" : "disabled"} on idea submission`);
     },
+    onError: (err) => toast.error(getErrorMessage(err)),
+  });
+
+  const saveWeightsMutation = useMutation({
+    mutationFn: () =>
+      httpClient.put("/admin/configs/evaluation_weights", {
+        value: evalWeights,
+        description: "AI evaluation scoring weights (must sum to 1.0)",
+      }),
+    onSuccess: () => toast.success("AI evaluation weights updated"),
     onError: (err) => toast.error(getErrorMessage(err)),
   });
 
@@ -457,6 +473,71 @@ export default function SuperAdminPage() {
                       </p>
                     </div>
                   </label>
+                </div>
+
+                <div className="rounded-lg border border-border p-4 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-sm font-medium">AI Evaluation Scoring Weights</p>
+                      <p className="text-xs text-muted-foreground">
+                        Default weights for overall score calculation (sum:{" "}
+                        {(
+                          evalWeights.feasibility +
+                          evalWeights.business_impact +
+                          evalWeights.cost_effort +
+                          evalWeights.strategic_alignment
+                        ).toFixed(2)}
+                        )
+                      </p>
+                    </div>
+                    <Button
+                      type="button"
+                      size="sm"
+                      disabled={
+                        saveWeightsMutation.isPending ||
+                        Math.abs(
+                          evalWeights.feasibility +
+                            evalWeights.business_impact +
+                            evalWeights.cost_effort +
+                            evalWeights.strategic_alignment -
+                            1
+                        ) > 0.01
+                      }
+                      onClick={() => saveWeightsMutation.mutate()}
+                    >
+                      {saveWeightsMutation.isPending ? "Saving..." : "Save Weights"}
+                    </Button>
+                  </div>
+                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                    {(
+                      [
+                        ["feasibility", "Feasibility"],
+                        ["business_impact", "Business Impact"],
+                        ["cost_effort", "Cost & Effort"],
+                        ["strategic_alignment", "Strategic Alignment"],
+                      ] as const
+                    ).map(([key, label]) => (
+                      <div key={key} className="space-y-1">
+                        <Label htmlFor={`weight-${key}`} className="text-xs">
+                          {label}
+                        </Label>
+                        <Input
+                          id={`weight-${key}`}
+                          type="number"
+                          step="0.05"
+                          min="0"
+                          max="1"
+                          value={evalWeights[key]}
+                          onChange={(e) =>
+                            setEvalWeights((prev) => ({
+                              ...prev,
+                              [key]: parseFloat(e.target.value) || 0,
+                            }))
+                          }
+                        />
+                      </div>
+                    ))}
+                  </div>
                 </div>
 
                 <div className="max-w-md space-y-1.5">
