@@ -51,6 +51,7 @@ class Idea(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     description: Mapped[str] = mapped_column(Text, nullable=False)
     department: Mapped[str] = mapped_column(String(120), nullable=False)
     expected_impact: Mapped[str] = mapped_column(Text, nullable=False)
+    pain_area: Mapped[str | None] = mapped_column(Text, nullable=True)
     submitted_by: Mapped[UUID] = mapped_column(
         GUID,
         ForeignKey("users.id", ondelete="RESTRICT"),

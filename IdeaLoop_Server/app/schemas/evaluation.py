@@ -17,11 +17,13 @@ class EvaluationResponse(BaseModel):
     business_impact_score: float
     cost_effort_score: float
     strategic_alignment_score: float
+    innovation_score: float | None = None
     overall_score: float
     feasibility_rationale: str
     business_impact_rationale: str
     cost_effort_rationale: str
     strategic_alignment_rationale: str
+    innovation_rationale: str | None = None
     strengths: list[str]
     weaknesses: list[str]
     risks: list[str]

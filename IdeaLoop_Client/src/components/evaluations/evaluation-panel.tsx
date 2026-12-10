@@ -97,6 +97,7 @@ export function EvaluationPanel({ idea }: EvaluationPanelProps) {
     { criterion: "Business Impact", score: latest.business_impact_score },
     { criterion: "Cost & Effort", score: latest.cost_effort_score },
     { criterion: "Strategic Alignment", score: latest.strategic_alignment_score },
+    { criterion: "Innovation", score: (latest as unknown as { innovation_score?: number | null }).innovation_score ?? 0 },
   ];
 
   const criteriaRows = [
@@ -123,6 +124,14 @@ export function EvaluationPanel({ idea }: EvaluationPanelProps) {
       score: latest.strategic_alignment_score,
       rationale: latest.strategic_alignment_rationale,
       weight: latest.weights_used.strategic_alignment,
+    },
+    {
+      label: "Innovation",
+      score: (latest as unknown as { innovation_score?: number | null }).innovation_score ?? 0,
+      rationale:
+        (latest as unknown as { innovation_rationale?: string | null }).innovation_rationale ||
+        "Assesses novelty and creative differentiation of the idea.",
+      weight: (latest.weights_used as Record<string, number>).innovation ?? 0,
     },
   ];
 

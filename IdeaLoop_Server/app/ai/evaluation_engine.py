@@ -27,6 +27,7 @@ def calculate_weighted_overall_score(
     business_impact: float,
     cost_effort: float,
     strategic_alignment: float,
+    innovation: float = 0.0,
     weights: dict[str, float] | None = None,
 ) -> float:
     """Compute weighted overall score out of 100 purely in backend Python code."""
@@ -36,6 +37,7 @@ def calculate_weighted_overall_score(
         + business_impact * w["business_impact"]
         + cost_effort * w["cost_effort"]
         + strategic_alignment * w["strategic_alignment"]
+        + innovation * w.get("innovation", 0.0)
     )
     return round(weighted_0_to_10 * 10.0, 2)
 
@@ -74,6 +76,7 @@ class EvaluationEngine:
             business_impact=validated.business_impact_score,
             cost_effort=validated.cost_effort_score,
             strategic_alignment=validated.strategic_alignment_score,
+            innovation=validated.innovation_score,
             weights=used_weights,
         )
         return EvaluationResult(

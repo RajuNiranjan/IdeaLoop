@@ -43,6 +43,7 @@ export const ideaFormSchema = z.object({
         .min(10, "Expected impact must be at least 10 characters")
         .max(2500, "Expected impact must not exceed 2500 characters")
     ),
+  pain_area: z.string().trim().max(5000).optional(),
 });
 
 export type IdeaFormValues = z.infer<typeof ideaFormSchema>;
