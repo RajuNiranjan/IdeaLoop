@@ -94,13 +94,14 @@ async def list_idea_evaluation_history(
 async def list_all_evaluations(
     pagination: PaginationParams = Depends(get_pagination_params),
     idea_id: UUID | None = Query(default=None),
-    _user: User = Depends(require_permission(Permission.EVALUATION_VIEW)),
+    current_user: User = Depends(require_permission(Permission.EVALUATION_VIEW)),
     db: AsyncSession = Depends(get_db),
 ) -> APIResponse[list[EvaluationResponse]]:
     service = EvaluationService(db)
     items, total = await service.list_all_evaluations(
         offset=pagination.offset,
         limit=pagination.page_size,
+        actor=current_user,
         idea_id=idea_id,
     )
     return APIResponse(

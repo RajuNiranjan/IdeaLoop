@@ -119,6 +119,17 @@ class EvaluationService:
         return await self.eval_repo.list_for_idea(idea_id)
 
     async def list_all_evaluations(
-        self, *, offset: int, limit: int, idea_id: UUID | None = None
+        self,
+        *,
+        offset: int,
+        limit: int,
+        actor: User,
+        idea_id: UUID | None = None,
     ) -> tuple[list[IdeaEvaluation], int]:
-        return await self.eval_repo.list_all(offset=offset, limit=limit, idea_id=idea_id)
+        submitted_by = actor.id if actor.role.value == "USER" else None
+        return await self.eval_repo.list_all(
+            offset=offset,
+            limit=limit,
+            idea_id=idea_id,
+            submitted_by=submitted_by,
+        )
