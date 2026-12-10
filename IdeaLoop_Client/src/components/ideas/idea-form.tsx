@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -16,6 +16,7 @@ import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { DEPARTMENTS } from "@/lib/constants";
 import { ideaFormSchema, type IdeaFormValues } from "@/lib/validators/idea.schema";
+import { httpClient } from "@/services/api/client";
 import { getErrorMessage } from "@/services/api/error-handler";
 import { duplicateService } from "@/services/duplicate.service";
 import type { SimilarIdeaMatch } from "@/types/duplicate";
@@ -62,6 +63,14 @@ export function IdeaForm({
 
   const [checkingDuplicates, setCheckingDuplicates] = useState(false);
   const [duplicateMatches, setDuplicateMatches] = useState<SimilarIdeaMatch[] | null>(null);
+  const [painAreaEnabled, setPainAreaEnabled] = useState(false);
+
+  useEffect(() => {
+    httpClient
+      .get<{ data: { pain_area_enabled: boolean } }>("/ideas/form-config")
+      .then((res) => setPainAreaEnabled(Boolean(res.data?.data?.pain_area_enabled)))
+      .catch(() => setPainAreaEnabled(false));
+  }, []);
 
   const handleCheckDuplicates = async () => {
     const values = getValues();
@@ -165,6 +174,28 @@ export function IdeaForm({
               <p className="text-xs text-muted-foreground">Minimum 30 characters.</p>
             )}
           </div>
+
+          {painAreaEnabled ? (
+            <div className="space-y-1.5">
+              <Label htmlFor="pain_area">Pain Area (Why did you get this idea?)</Label>
+              <Textarea
+                id="pain_area"
+                rows={3}
+                placeholder="e.g., Currently we have to manually coordinate in Slack and still overwrite each other's staging deployments..."
+                aria-invalid={Boolean(errors.pain_area)}
+                {...register("pain_area")}
+              />
+              {errors.pain_area ? (
+                <p className="text-xs text-destructive" role="alert">
+                  {errors.pain_area.message}
+                </p>
+              ) : (
+                <p className="text-xs text-muted-foreground">
+                  Describe the exact problem or friction you experienced.
+                </p>
+              )}
+            </div>
+          ) : null}
 
           <div className="space-y-1.5">
             <div className="flex items-center justify-between">

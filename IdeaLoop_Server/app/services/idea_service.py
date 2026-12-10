@@ -65,6 +65,7 @@ class IdeaService:
             description=payload.description,
             department=payload.department,
             expected_impact=payload.expected_impact,
+            pain_area=payload.pain_area,
             submitted_by=submitter.id,
             status=initial_status,
             submitted_at=submitted_at,

@@ -28,6 +28,7 @@ import { Select } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { PERMISSIONS } from "@/lib/permissions";
 import { formatDateTime } from "@/lib/utils";
+import { httpClient } from "@/services/api/client";
 import { getErrorMessage } from "@/services/api/error-handler";
 import { userService } from "@/services/user.service";
 import type {
@@ -55,6 +56,7 @@ export default function SuperAdminPage() {
   // AI Orchestration & Provider State
   const [aiEnabled, setAiEnabled] = useState(true);
   const [autoAiOnSubmit, setAutoAiOnSubmit] = useState(false);
+  const [painAreaEnabled, setPainAreaEnabled] = useState(false);
   const [orchestrationStrategy, setOrchestrationStrategy] = useState<
     "fallback" | "multi_provider" | "primary_only"
   >("fallback");
@@ -123,6 +125,26 @@ export default function SuperAdminPage() {
     setGoogleSsoEnabled(sso.google_enabled);
     setMicrosoftSsoEnabled(sso.microsoft_enabled);
   }, [ssoConfigQuery.data]);
+
+  useEffect(() => {
+    httpClient
+      .get<{ data: { pain_area_enabled: boolean } }>("/ideas/form-config")
+      .then((res) => setPainAreaEnabled(Boolean(res.data?.data?.pain_area_enabled)))
+      .catch(() => {});
+  }, []);
+
+  const togglePainAreaMutation = useMutation({
+    mutationFn: (next: boolean) =>
+      httpClient.put("/admin/configs/pain_area_enabled", {
+        value: { enabled: next },
+        description: "Show Pain Area field on idea submission form",
+      }),
+    onSuccess: (_res, next) => {
+      setPainAreaEnabled(next);
+      toast.success(`Pain Area field ${next ? "enabled" : "disabled"} on idea submission`);
+    },
+    onError: (err) => toast.error(getErrorMessage(err)),
+  });
 
   const updateAiMutation = useMutation({
     mutationFn: () => {
@@ -416,6 +438,22 @@ export default function SuperAdminPage() {
                       <p className="text-sm font-medium">Auto-Process Submitted Ideas</p>
                       <p className="text-xs text-muted-foreground">
                         Automatically run the full AI workflow in the background when a user submits an idea.
+                      </p>
+                    </div>
+                  </label>
+
+                  <label className="flex items-start gap-3 rounded-lg border border-border p-4 cursor-pointer hover:bg-secondary/30">
+                    <input
+                      type="checkbox"
+                      checked={painAreaEnabled}
+                      disabled={togglePainAreaMutation.isPending}
+                      onChange={(e) => togglePainAreaMutation.mutate(e.target.checked)}
+                      className="mt-1 h-4 w-4 rounded border-border"
+                    />
+                    <div>
+                      <p className="text-sm font-medium">Show Pain Area Field on Submission</p>
+                      <p className="text-xs text-muted-foreground">
+                        Ask users why they got this idea (the pain point) before submitting.
                       </p>
                     </div>
                   </label>

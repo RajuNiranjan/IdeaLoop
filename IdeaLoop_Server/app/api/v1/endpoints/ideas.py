@@ -4,11 +4,13 @@ from typing import Literal
 from uuid import UUID
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Query, Request, status
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.dependencies import get_client_ip, get_db, require_permission
 from app.core.permissions import Permission
 from app.models.ai_workflow_run import AIWorkflowRun
+from app.models.app_config import AppConfiguration
 from app.models.user import User
 from app.schemas.common import APIResponse
 from app.schemas.idea import (
@@ -25,6 +27,19 @@ from app.utils.enums import AIWorkflowStatus, IdeaStatus
 from app.utils.pagination import PaginationParams, build_pagination_meta, get_pagination_params
 
 router = APIRouter(prefix="/ideas", tags=["Ideas"])
+
+
+@router.get("/form-config", response_model=APIResponse[dict[str, bool]])
+async def get_idea_form_config(
+    _user: User = Depends(require_permission(Permission.IDEA_CREATE)),
+    db: AsyncSession = Depends(get_db),
+) -> APIResponse[dict[str, bool]]:
+    res = await db.execute(
+        select(AppConfiguration).where(AppConfiguration.key == "pain_area_enabled")
+    )
+    cfg = res.scalar_one_or_none()
+    enabled = bool(cfg and isinstance(cfg.value, dict) and cfg.value.get("enabled", False))
+    return APIResponse(message="Form config retrieved", data={"pain_area_enabled": enabled})
 
 
 async def _schedule_auto_ai_if_enabled(
