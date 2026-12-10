@@ -62,6 +62,7 @@ export default function SuperAdminPage() {
     business_impact: 0.35,
     cost_effort: 0.20,
     strategic_alignment: 0.20,
+    innovation: 0.0,
   });
   const [orchestrationStrategy, setOrchestrationStrategy] = useState<
     "fallback" | "multi_provider" | "primary_only"
@@ -485,7 +486,8 @@ export default function SuperAdminPage() {
                           evalWeights.feasibility +
                           evalWeights.business_impact +
                           evalWeights.cost_effort +
-                          evalWeights.strategic_alignment
+                          evalWeights.strategic_alignment +
+                          evalWeights.innovation
                         ).toFixed(2)}
                         )
                       </p>
@@ -499,7 +501,8 @@ export default function SuperAdminPage() {
                           evalWeights.feasibility +
                             evalWeights.business_impact +
                             evalWeights.cost_effort +
-                            evalWeights.strategic_alignment -
+                            evalWeights.strategic_alignment +
+                            evalWeights.innovation -
                             1
                         ) > 0.01
                       }
@@ -508,13 +511,14 @@ export default function SuperAdminPage() {
                       {saveWeightsMutation.isPending ? "Saving..." : "Save Weights"}
                     </Button>
                   </div>
-                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
                     {(
                       [
                         ["feasibility", "Feasibility"],
                         ["business_impact", "Business Impact"],
                         ["cost_effort", "Cost & Effort"],
                         ["strategic_alignment", "Strategic Alignment"],
+                        ["innovation", "Innovation"],
                       ] as const
                     ).map(([key, label]) => (
                       <div key={key} className="space-y-1">
