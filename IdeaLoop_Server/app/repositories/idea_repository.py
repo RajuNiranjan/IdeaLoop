@@ -250,6 +250,7 @@ class IdeaRepository(BaseRepository[Idea]):
             stmt = (
                 select(Idea, similarity_expr)
                 .join(IdeaEmbedding, IdeaEmbedding.idea_id == Idea.id)
+                .options(selectinload(Idea.implementation_project))
                 .where(
                     *base_filters,
                     (1.0 - distance_expr) >= min_similarity,
@@ -266,6 +267,7 @@ class IdeaRepository(BaseRepository[Idea]):
         stmt = (
             select(Idea, IdeaEmbedding.embedding)
             .join(IdeaEmbedding, IdeaEmbedding.idea_id == Idea.id)
+            .options(selectinload(Idea.implementation_project))
             .where(*base_filters)
         )
         rows = (await self.session.execute(stmt)).all()
