@@ -138,6 +138,22 @@ export default function SuperAdminPage() {
       .get<{ data: { pain_area_enabled: boolean } }>("/ideas/form-config")
       .then((res) => setPainAreaEnabled(Boolean(res.data?.data?.pain_area_enabled)))
       .catch(() => {});
+
+    httpClient
+      .get<{ data: Array<{ key: string; value: Record<string, number> }> }>("/admin/configs")
+      .then((res) => {
+        const cfg = res.data?.data?.find((c) => c.key === "evaluation_weights");
+        if (cfg?.value) {
+          setEvalWeights((prev) => ({
+            feasibility: cfg.value.feasibility ?? prev.feasibility,
+            business_impact: cfg.value.business_impact ?? prev.business_impact,
+            cost_effort: cfg.value.cost_effort ?? prev.cost_effort,
+            strategic_alignment: cfg.value.strategic_alignment ?? prev.strategic_alignment,
+            innovation: cfg.value.innovation ?? prev.innovation,
+          }));
+        }
+      })
+      .catch(() => {});
   }, []);
 
   const togglePainAreaMutation = useMutation({
