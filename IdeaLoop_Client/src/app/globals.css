@@ -13,106 +13,104 @@
  */
 
 :root {
-  /* === BRAND & ACCENT PALETTE (Light Mode) === */
-  --brand-primary: #5b46f6;
+  /* === BRAND & ACCENT PALETTE (Light Mode — Orange & White) === */
+  --brand-primary: #f97316;
   --brand-primary-foreground: #ffffff;
-  --brand-secondary: #8b5cf6;
-  --brand-aura: rgba(91, 70, 246, 0.14);
-  --brand-aura-strong: rgba(91, 70, 246, 0.24);
-  --brand-glow: rgba(139, 92, 246, 0.35);
+  --brand-secondary: #fb923c;
+  --brand-aura: rgba(249, 115, 22, 0.14);
+  --brand-aura-strong: rgba(249, 115, 22, 0.24);
+  --brand-glow: rgba(249, 115, 22, 0.32);
 
-  /* === SURFACE & CANVAS TOKENS (Light Mode — Atmospheric Frosted) === */
-  --background: #f2f4f7;
-  --foreground: #121318;
-  --card: rgba(255, 255, 255, 0.84);
+  /* === SURFACE & CANVAS TOKENS (Light Mode — Crisp White) === */
+  --background: #ffffff;
+  --foreground: #111113;
+  --card: rgba(255, 255, 255, 0.9);
   --card-solid: #ffffff;
-  --card-foreground: #121318;
+  --card-foreground: #111113;
   --popover: #ffffff;
-  --popover-foreground: #121318;
+  --popover-foreground: #111113;
 
-  --ink: #121318;
+  --ink: #111113;
   --ink-foreground: #ffffff;
-  --secondary: rgba(235, 238, 244, 0.85);
-  --secondary-foreground: #1e2028;
-  --muted: #eef0f5;
-  --muted-foreground: #646878;
-  --accent: rgba(91, 70, 246, 0.09);
-  --accent-foreground: #4632d8;
+  --secondary: rgba(244, 244, 246, 0.9);
+  --secondary-foreground: #18181b;
+  --muted: #f4f4f5;
+  --muted-foreground: #52525b;
+  --accent: rgba(249, 115, 22, 0.09);
+  --accent-foreground: #c2410c;
   --destructive: #dc2626;
   --destructive-foreground: #ffffff;
 
-  --border: rgba(18, 19, 24, 0.09);
+  --border: rgba(17, 17, 19, 0.09);
   --border-highlight: rgba(255, 255, 255, 0.9);
-  --input: rgba(18, 19, 24, 0.12);
-  --ring: #5b46f6;
+  --input: rgba(17, 17, 19, 0.12);
+  --ring: #f97316;
 
   /* === CHART SERIES TOKENS === */
-  --chart-1: #5b46f6;
-  --chart-2: #121318;
+  --chart-1: #f97316;
+  --chart-2: #111113;
   --chart-3: #10b981;
   --chart-4: #f59e0b;
   --chart-5: #06b6d4;
-  --chart-grid: rgba(18, 19, 24, 0.08);
-  --chart-tick: #646878;
+  --chart-grid: rgba(17, 17, 19, 0.08);
+  --chart-tick: #52525b;
 
   /* === ATMOSPHERIC MESH GRADIENTS === */
   --canvas-gradient:
-    radial-gradient(at 12% 8%, rgba(91, 70, 246, 0.08) 0px, transparent 48%),
-    radial-gradient(at 88% 14%, rgba(16, 185, 129, 0.07) 0px, transparent 44%),
-    radial-gradient(at 72% 88%, rgba(139, 92, 246, 0.08) 0px, transparent 52%),
-    radial-gradient(at 18% 85%, rgba(56, 189, 248, 0.07) 0px, transparent 48%),
-    #f2f4f7;
+    radial-gradient(at 12% 8%, rgba(249, 115, 22, 0.07) 0px, transparent 48%),
+    radial-gradient(at 88% 14%, rgba(251, 146, 60, 0.06) 0px, transparent 44%),
+    radial-gradient(at 72% 88%, rgba(249, 115, 22, 0.05) 0px, transparent 52%),
+    #ffffff;
 }
 
 .dark {
-  /* === BRAND & ACCENT PALETTE (Dark Mode — Obsidian Aura) === */
-  --brand-primary: #8b7cff;
-  --brand-primary-foreground: #09090d;
-  --brand-secondary: #c084fc;
-  --brand-aura: rgba(139, 124, 255, 0.16);
-  --brand-aura-strong: rgba(139, 124, 255, 0.28);
-  --brand-glow: rgba(192, 132, 252, 0.32);
+  /* === BRAND & ACCENT PALETTE (Dark Mode — Orange & Black) === */
+  --brand-primary: #f97316;
+  --brand-primary-foreground: #ffffff;
+  --brand-secondary: #fb923c;
+  --brand-aura: rgba(249, 115, 22, 0.16);
+  --brand-aura-strong: rgba(249, 115, 22, 0.28);
+  --brand-glow: rgba(251, 146, 60, 0.30);
 
-  /* === SURFACE & CANVAS TOKENS (Dark Mode) === */
-  --background: #09090d;
-  --foreground: #f4f4f8;
-  --card: rgba(20, 19, 26, 0.84);
-  --card-solid: #14131a;
-  --card-foreground: #f4f4f8;
-  --popover: #17161f;
-  --popover-foreground: #f4f4f8;
+  /* === SURFACE & CANVAS TOKENS (Dark Mode — Black with White Text) === */
+  --background: #09090b;
+  --foreground: #ffffff;
+  --card: rgba(18, 18, 20, 0.88);
+  --card-solid: #121214;
+  --card-foreground: #ffffff;
+  --popover: #141416;
+  --popover-foreground: #ffffff;
 
-  --ink: #f4f4f8;
-  --ink-foreground: #09090d;
-  --secondary: rgba(34, 32, 44, 0.85);
-  --secondary-foreground: #e4e4ec;
-  --muted: #1b1a23;
-  --muted-foreground: #9393a5;
-  --accent: rgba(139, 124, 255, 0.14);
-  --accent-foreground: #b8afff;
+  --ink: #ffffff;
+  --ink-foreground: #09090b;
+  --secondary: rgba(30, 30, 34, 0.88);
+  --secondary-foreground: #f4f4f5;
+  --muted: #18181b;
+  --muted-foreground: #a1a1aa;
+  --accent: rgba(249, 115, 22, 0.15);
+  --accent-foreground: #fb923c;
   --destructive: #ef4444;
   --destructive-foreground: #ffffff;
 
-  --border: rgba(255, 255, 255, 0.08);
-  --border-highlight: rgba(255, 255, 255, 0.12);
-  --input: rgba(255, 255, 255, 0.12);
-  --ring: #8b7cff;
+  --border: rgba(255, 255, 255, 0.10);
+  --border-highlight: rgba(255, 255, 255, 0.14);
+  --input: rgba(255, 255, 255, 0.14);
+  --ring: #f97316;
 
   /* === CHART SERIES TOKENS === */
-  --chart-1: #8b7cff;
-  --chart-2: #e4e4ec;
+  --chart-1: #f97316;
+  --chart-2: #ffffff;
   --chart-3: #34d399;
   --chart-4: #fbbf24;
   --chart-5: #38bdf8;
-  --chart-grid: rgba(255, 255, 255, 0.07);
-  --chart-tick: #9393a5;
+  --chart-grid: rgba(255, 255, 255, 0.08);
+  --chart-tick: #a1a1aa;
 
   /* === ATMOSPHERIC MESH GRADIENTS === */
   --canvas-gradient:
-    radial-gradient(at 15% 10%, rgba(139, 124, 255, 0.14) 0px, transparent 50%),
-    radial-gradient(at 85% 20%, rgba(192, 132, 252, 0.09) 0px, transparent 45%),
-    radial-gradient(at 60% 90%, rgba(56, 189, 248, 0.06) 0px, transparent 50%),
-    #09090d;
+    radial-gradient(at 15% 10%, rgba(249, 115, 22, 0.13) 0px, transparent 50%),
+    radial-gradient(at 85% 20%, rgba(251, 146, 60, 0.08) 0px, transparent 45%),
+    #09090b;
 }
 
 @theme inline {
