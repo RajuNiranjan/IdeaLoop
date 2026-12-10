@@ -50,6 +50,22 @@ async def db_session(db_engine) -> AsyncGenerator[AsyncSession, None]:
         yield session
 
 
+@pytest.fixture(autouse=True)
+def scheduled_embedding_ids(monkeypatch) -> list:
+    """Record ideas queued for background embedding instead of indexing them.
+
+    The real task opens its own session on the configured database, which tests don't use.
+    """
+    scheduled: list = []
+
+    async def record(idea_id, **_kwargs) -> bool:
+        scheduled.append(idea_id)
+        return True
+
+    monkeypatch.setattr("app.api.v1.endpoints.ideas.index_idea_embedding", record)
+    return scheduled
+
+
 @pytest_asyncio.fixture(scope="function")
 async def client(db_session: AsyncSession) -> AsyncGenerator[httpx.AsyncClient, None]:
     async def override_get_db() -> AsyncGenerator[AsyncSession, None]:

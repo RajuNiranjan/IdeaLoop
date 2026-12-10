@@ -22,6 +22,7 @@ from app.schemas.idea import (
 )
 from app.services.admin_service import get_runtime_ai_settings, is_auto_ai_on_submit_enabled
 from app.services.ai_pipeline_service import run_auto_ai_pipeline
+from app.services.embedding_service import index_idea_embedding
 from app.services.idea_service import IdeaService
 from app.utils.enums import AIWorkflowStatus, IdeaStatus
 from app.utils.pagination import PaginationParams, build_pagination_meta, get_pagination_params
@@ -104,6 +105,10 @@ async def create_idea(
             idea_id=idea.id,
             actor_id=current_user.id,
         )
+        if not auto_ai_enabled:
+            # The auto-AI pipeline stores the embedding itself; without it, store it here
+            # so other people's pre-submit duplicate checks can find this idea.
+            background_tasks.add_task(index_idea_embedding, idea.id)
         idea = await service.get_idea(idea_id=idea.id, actor=current_user)
 
     return APIResponse(
@@ -137,6 +142,8 @@ async def submit_draft_idea(
         idea_id=idea.id,
         actor_id=current_user.id,
     )
+    if not auto_ai_enabled:
+        background_tasks.add_task(index_idea_embedding, idea.id)
     idea = await service.get_idea(idea_id=idea.id, actor=current_user)
     return APIResponse(
         message="Idea submitted successfully",
@@ -213,6 +220,7 @@ async def update_idea(
     request: Request,
     idea_id: UUID,
     payload: IdeaUpdate,
+    background_tasks: BackgroundTasks,
     current_user: User = Depends(require_permission(Permission.IDEA_EDIT_OWN)),
     db: AsyncSession = Depends(get_db),
 ) -> APIResponse[IdeaResponse]:
@@ -223,6 +231,9 @@ async def update_idea(
         actor=current_user,
         ip_address=get_client_ip(request),
     )
+    if idea.status != IdeaStatus.DRAFT:
+        # Re-embed edited text so similarity checks compare against the current version.
+        background_tasks.add_task(index_idea_embedding, idea.id)
     return APIResponse(
         message="Idea updated successfully",
         data=IdeaResponse.model_validate(idea),

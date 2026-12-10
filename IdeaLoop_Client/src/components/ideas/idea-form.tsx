@@ -242,12 +242,18 @@ export function IdeaForm({
                       className="rounded-xl border border-amber-500/20 bg-card/80 p-3 text-xs space-y-1"
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <Link
-                          href={`/ideas/${m.idea_id}`}
-                          className="font-semibold text-primary hover:underline"
-                        >
-                          {m.idea_code}: {m.title}
-                        </Link>
+                        {m.can_view === false ? (
+                          <span className="font-semibold">
+                            {m.idea_code}: {m.title}
+                          </span>
+                        ) : (
+                          <Link
+                            href={`/ideas/${m.idea_id}`}
+                            className="font-semibold text-primary hover:underline"
+                          >
+                            {m.idea_code}: {m.title}
+                          </Link>
+                        )}
                         <div className="flex items-center gap-1.5">
                           <Badge variant={m.classification === "POTENTIAL_DUPLICATE" ? "warning" : "info"}>
                             {(m.similarity_score * 100).toFixed(0)}% match

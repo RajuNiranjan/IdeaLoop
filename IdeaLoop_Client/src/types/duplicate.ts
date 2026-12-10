@@ -37,6 +37,8 @@ export interface SimilarIdeaMatch {
   similarity_score: number;
   classification: string;
   overlap_explanation: string | null;
+  /** False when the match is an idea the user may not open; title and details are withheld. */
+  can_view?: boolean;
 }
 
 export interface DuplicateDetectionResult {

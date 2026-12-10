@@ -30,6 +30,7 @@ from app.schemas.duplicate import (
 )
 from app.services.audit_service import AuditService
 from app.services.embedding_service import EmbeddingService
+from app.services.idea_service import IdeaService
 from app.services.notification_service import NotificationService
 from app.utils.enums import (
     AuditAction,
@@ -75,20 +76,19 @@ class DuplicateService:
             f"Description: {payload.description}\n"
             f"Expected Impact: {payload.expected_impact or ''}"
         )
-        try:
-            ai_client = self._custom_ai_client or await OpenAIClientWrapper.for_session(self.session)
-            query_embedding, _model = await ai_client.create_embedding(text)
-        except ExternalServiceUnavailableError:
-            return PreSubmitDuplicateCheckResponse(matches=[], has_potential_duplicates=False)
+        # Let an unavailable embedding provider surface as an error: returning an empty
+        # result here would tell the user "no duplicates found" when nothing was checked.
+        ai_client = self._custom_ai_client or await OpenAIClientWrapper.for_session(self.session)
+        query_embedding, _model = await ai_client.create_embedding(text)
 
-        is_admin = actor.role in {Role.ADMIN, Role.SUPERADMIN}
+        # Search every submitted idea, not only the ones this user may open: the check
+        # exists to catch overlap with colleagues' ideas. Matches the user cannot open
+        # are returned below without their title or content.
         similar_rows = await self.idea_repo.find_similar_ideas(
             source_idea_id=None,
             query_embedding=query_embedding,
             limit=5,
             min_similarity=settings.SIMILARITY_MEDIUM_THRESHOLD,
-            viewer_user_id=actor.id,
-            viewer_is_admin=is_admin,
         )
 
         if len(similar_rows) >= 2 and hasattr(ai_client, "rerank_candidates"):
@@ -103,6 +103,29 @@ class DuplicateService:
         for candidate, score in similar_rows:
             classification = self.classify_similarity(score)
             if classification == "UNRELATED":
+                continue
+
+            if not IdeaService._can_view_idea(candidate, actor):
+                closeness = (
+                    "a very similar" if classification == "POTENTIAL_DUPLICATE" else "a related"
+                )
+                matches.append(
+                    SimilarIdeaMatch(
+                        idea_id=candidate.id,
+                        idea_code=candidate.idea_code,
+                        title="Idea not shared with you",
+                        department=candidate.department,
+                        status=candidate.status,
+                        similarity_score=round(score, 4),
+                        classification=classification,
+                        overlap_explanation=(
+                            f"A colleague has already submitted {closeness} idea "
+                            f"({candidate.idea_code}). Its details are private, but reviewers "
+                            "can compare the two. Consider mentioning it in your submission."
+                        ),
+                        can_view=False,
+                    )
+                )
                 continue
 
             explanation: str | None = None

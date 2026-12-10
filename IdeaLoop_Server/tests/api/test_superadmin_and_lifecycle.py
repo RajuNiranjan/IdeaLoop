@@ -341,3 +341,72 @@ async def test_pre_submit_duplicate_check(client, db_session, monkeypatch):
     assert len(data["matches"]) == 1
     assert data["matches"][0]["idea_id"] == existing_id
     assert "automate shared QA environment booking" in data["matches"][0]["overlap_explanation"]
+
+
+@pytest.mark.asyncio
+async def test_pre_submit_duplicate_check_finds_other_users_private_ideas(
+    client, db_session, monkeypatch
+):
+    """A user's pre-submit check must flag a colleague's private idea without revealing it."""
+    from uuid import UUID
+
+    from app.core.config import settings
+    from app.models.idea_embedding import IdeaEmbedding
+
+    author = await create_test_user(
+        db_session, email="author@example.com", full_name="Author", role=Role.ADMIN
+    )
+    checker = await create_test_user(
+        db_session, email="checker@example.com", full_name="Checker", role=Role.USER
+    )
+    monkeypatch.setattr(settings, "OPENAI_API_KEY", "test-key")
+
+    r1 = await client.post(
+        "/api/v1/ideas",
+        headers=auth_headers_for(author),
+        json={
+            "title": "Teams Chatbot for Team Leave Tracking",
+            "description": "Chatbot in Teams showing teammates' leaves and work-from-home days.",
+            "department": "Software Engineering",
+            "expected_impact": "Fewer scheduling conflicts.",
+        },
+    )
+    assert r1.status_code == 201
+    private_id = r1.json()["data"]["id"]
+    db_session.add(
+        IdeaEmbedding(
+            idea_id=UUID(private_id),
+            embedding=[0.9, 0.4, 0.1, 0.0],
+            content_hash="hash-private",
+            embedding_model="text-embedding-3-small",
+        )
+    )
+    await db_session.commit()
+
+    async def fake_embedding(self, text: str, *, model=None):
+        return [0.89, 0.42, 0.1, 0.0], "openai:text-embedding-3-small"
+
+    async def fake_json(self, *, response_model, **kwargs):
+        raise AssertionError("A private idea's content must not be sent for an overlap explanation")
+
+    monkeypatch.setattr(AIOrchestrator, "create_embedding", fake_embedding)
+    monkeypatch.setattr(AIOrchestrator, "generate_structured_json", fake_json)
+
+    check_resp = await client.post(
+        "/api/v1/ideas/check-duplicates",
+        headers=auth_headers_for(checker),
+        json={
+            "title": "Team Availability and Leave Tracking",
+            "description": "A Teams bot so I can see which teammates are on leave or WFH.",
+            "department": "QA",
+        },
+    )
+    assert check_resp.status_code == 200
+    data = check_resp.json()["data"]
+    assert data["has_potential_duplicates"] is True
+    assert len(data["matches"]) == 1
+    match = data["matches"][0]
+    assert match["idea_id"] == private_id
+    assert match["can_view"] is False
+    assert "Leave Tracking" not in match["title"]
+    assert "leaves" not in (match["overlap_explanation"] or "")

@@ -53,6 +53,9 @@ class SimilarIdeaMatch(BaseModel):
     similarity_score: float
     classification: str
     overlap_explanation: str | None = None
+    # False when the match is an idea the requester may not open; its title and
+    # content are withheld and the client should not link to it.
+    can_view: bool = True
 
 
 class DuplicateDetectionResponse(BaseModel):
